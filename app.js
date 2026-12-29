@@ -63,9 +63,9 @@ function grafica(pts,uni){
   const W=320,H=170,v=pts.map(p=>p.v);let lo=Math.min(...v),hi=Math.max(...v);if(hi===lo){hi+=1;lo=Math.max(0,lo-1)}
   const x=i=>pts.length===1?W/2:44+i*(W-56)/(pts.length-1), y=n=>16+(hi-n)/(hi-lo)*(H-44), f=n=>Math.round(n*10)/10;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolución en ${uni}">
-  ${[hi,lo].map(n=>`<line x1="40" x2="${W-6}" y1="${y(n)}" y2="${y(n)}" stroke="#2b3137"/><text x="0" y="${y(n)+4}" fill="#98a1a9" font-size="11">${f(n)}</text>`).join('')}
-  <polyline fill="none" stroke="#e8ff5a" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p.v)).join(' ')}"/>
-  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#e8ff5a"/>`).join('')}
+  ${[hi,lo].map(n=>`<line x1="40" x2="${W-6}" y1="${y(n)}" y2="${y(n)}" stroke="#262a31"/><text x="0" y="${y(n)+4}" fill="#98a1a9" font-size="11">${f(n)}</text>`).join('')}
+  <polyline fill="none" stroke="#d4ff3f" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p.v)).join(' ')}"/>
+  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#d4ff3f"/>`).join('')}
   <text x="40" y="${H-6}" fill="#98a1a9" font-size="11">${fmtF(pts[0].fecha)}</text>${pts.length>1?`<text x="${W-6}" y="${H-6}" text-anchor="end" fill="#98a1a9" font-size="11">${fmtF(pts[pts.length-1].fecha)}</text>`:''}</svg>`;
 }
 
@@ -203,8 +203,8 @@ inicio(){
   const copia=S.hist.length&&(!S.copia||Date.now()-S.copia>14*864e5);
   return `<h1>Hierro</h1>
   ${S.activa?`<div class="card"><h2>Entreno a medias</h2><button class="pri" data-go="entrenar">Continuar</button></div>`
-  :`<div class="card"><p class="mu">Te toca · Día ${S.idx%plan().length+1}</p><h2>${PARTES[d]}</h2><button class="pri" data-go="entrenar">Ver y empezar</button></div>`}
-  <div class="card"><h2>Esta semana</h2><p>${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series</p></div>
+  :`<div class="card hero"><p class="eyebrow">Te toca · Día ${S.idx%plan().length+1}</p><h2>${PARTES[d]}</h2><button class="pri" data-go="entrenar">Ver y empezar</button></div>`}
+  <div class="card"><h2>Esta semana</h2> <div class="dots">${Array.from({length:S.perfil.dias},(_,i)=>`<i class="${i<w.length?'ok':''}"></i>`).join('')}</div><p class="mu">${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series</p></div>
   ${S.hist.slice(-5).reverse().map(s=>`<div class="card"><b>${fmtF(s.fecha)} · ${DIAS[s.dia]?esc(DIAS[s.dia][0]):''}</b><p class="mu">${s.ejercicios.length} ejercicios · ${+s.min||0} min</p></div>`).join('')}
   <button data-go="progreso">📈 Ver mi progreso</button><br>
   ${tocaDescarga()?`<div class="card"><h2>¿Semana de descarga?</h2><p class="mu">Llevas unas 6 semanas seguidas. Una semana con menos series ayuda a soltar fatiga.</p><button data-act="descarga">Activar 7 días</button></div>`:''}
@@ -218,7 +218,7 @@ entrenar(){
   const filas=l=>l.map(h=>`<p>${ex(h.ex).nombre}<br><span class="mu">${h.series} × ${h.min}-${h.max} · descanso ${h.desc} s</span></p>`).join('');
   const l=lista(p[hoy]);
   return `<h1>Entrenar</h1>
-  <div class="card"><p class="mu">Te toca · Día ${hoy+1} de ${p.length}</p><h2>${DIAS[p[hoy]][0]}</h2><p>${PARTES[p[hoy]]}</p><p class="mu">unos ${minutos(l)} min</p>${filas(l)}<button class="pri" data-start="${p[hoy]}">Empezar</button></div>
+  <div class="card hero"><p class="eyebrow">Te toca · Día ${hoy+1} de ${p.length}</p><h2>${DIAS[p[hoy]][0]}</h2><p>${PARTES[p[hoy]]}</p><p class="mu">unos ${minutos(l)} min</p>${filas(l)}<button class="pri" data-start="${p[hoy]}">Empezar</button></div>
   <div class="card"><h2>Tu plan</h2>${p.map((d,i)=>`<details><summary>Día ${i+1} · ${PARTES[d]}${i===hoy?' (te toca)':''}</summary>${filas(lista(d))}</details>`).join('')}</div>
   ${porque()}`;
 },
@@ -264,7 +264,8 @@ function sesion(){
 }
 function render(){
   $('#app').innerHTML=V[tab]();
-  $('#nav').innerHTML=[['inicio','⌂','Inicio'],['entrenar','◆','Entrenar'],['rangos','▲','Rangos'],['biblioteca','☰','Biblioteca'],['perfil','●','Perfil']].map(([k,i,n])=>`<button class="${tab===k?'on':''}" data-go="${k}">${i}<br>${n}</button>`).join('');
+  const ICO={inicio:'M3 11l9-8 9 8M5 10v10h14V10',entrenar:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',rangos:'M5 20v-6M12 20V4M19 20v-10',biblioteca:'M4 5a2 2 0 012-2h13v18H6a2 2 0 01-2-2zM4 18h15',perfil:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'};
+  $('#nav').innerHTML=Object.keys(ICO).map(k=>`<button class="${tab===k?'on':''}" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
 }
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button'); if(!b)return; const d=b.dataset;
