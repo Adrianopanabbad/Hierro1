@@ -123,7 +123,9 @@ biblioteca(){
 },
 perfil(){
   const p=S.perfil, sel=(k,vals,f)=>`<select data-p="${k}">${vals.map(v=>opcion(v,f(v),p[k])).join('')}</select>`;
-  return `<h1>Perfil</h1><div class="card">
+  const enApp=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  const aviso=enApp?'':`<div class="card warn"><h2>Estás en el navegador</h2><p>Hierro en el navegador guarda sus datos aparte de la app de la pantalla de inicio. Para usar solo la app: pasa tus datos con <b>Exportar copia</b> (si la app está vacía) o con el código de hoy, y a partir de ahí usa únicamente la app.</p></div>`;
+  return `<h1>Perfil</h1>${aviso}<div class="card">
   <label>Peso (kg)<input inputmode="decimal" data-p="peso" value="${p.peso}"></label><label>Altura (cm)<input inputmode="numeric" data-p="altura" value="${p.altura}"></label>
   <label>Días por semana${sel('dias',[3,4,5,6],v=>v+' días')}</label><label>Tiempo por sesión${sel('min',[30,45,60,75,90],v=>v+' min')}</label>
   <label>Material${sel('modo',['g','c','k'],v=>({g:'Gimnasio completo',c:'Casa: solo mi cuerpo',k:'Parque: barras y paralelas'}[v]))}</label>
