@@ -21,6 +21,14 @@ const filasDia=l=>l.map(h=>`<p>${ejercicio(h.ex).nombre}<br><span class="mu">${h
 
 // ----- Vistas -----
 const V={
+fin(){
+  const s=S.hist.find(x=>x.id===verSesion);if(!s)return V.inicio();
+  const antes=S.hist.filter(x=>x.fecha<s.fecha), r=resumen([s],0,Infinity);
+  const records=s.ejercicios.filter(x=>x.sets.some(y=>esRecord(antes,x.ex,y)));
+  return `<h1>Entreno hecho</h1><div class="card hero"><p class="eyebrow">${esc(s.nombre)}</p><div class="cifras"><div><b>${s.min}</b><span>minutos</span></div><div><b>${r.series}</b><span>series</span></div><div><b>${Math.round(r.kilos).toLocaleString('es-ES')}</b><span>kg totales</span></div></div></div>
+  ${records.length?`<div class="card"><h2>Récords de hoy</h2>${records.map(x=>`<p>${ejercicio(x.ex).nombre}: <b>${textoSerie(mejorSerie(x.sets))}</b></p>`).join('')}</div>`:''}
+  <button class="pri" data-go="inicio">Listo</button><button data-ses="${s.id}">Revisar o corregir</button>`;
+},
 inicio(){
   const d=diaHoy(), w=S.hist.filter(s=>s.fecha>=lunes(Date.now())), r=racha(S.hist,S.perfil.dias,Date.now());
   const av=avisos(S.hist,S.rutina,Date.now());
@@ -164,27 +172,33 @@ function calendario(){
 function sesion(){
   const a=S.activa, n=a.ejercicios.length;
   if(a.pausa)return `<h1>En pausa</h1><div class="card hero"><h2>${esc(a.nombre)}</h2><p class="mu">Tu entreno está guardado.</p><button class="pri" data-act="reanudar">Reanudar</button><button data-act="fin">Terminar y guardar</button><button data-act="descartar">Descartar entreno</button></div>`;
-  const i=Math.min(a.actual,Math.max(0,n-1)), h=a.ejercicios[i];
-  const chips=`<div class="chips">${a.ejercicios.map((x,k)=>`<button class="${k===i?'on':''} ${x.sets.length&&x.sets.every(s=>s.ok)?'hecho':''}" data-ir="${k}">${k+1}</button>`).join('')}</div>`;
-  const cabecera=`<div class="cab"><h1>${esc(a.nombre)}</h1><button data-act="pausar">Pausa</button></div>`;
-  const pie=`<div class="card"><label>Añadir ejercicio<select id="anadirSesion"><option value="">Elegir…</option>${porMusculo()}</select></label></div><button data-act="fin">Terminar entreno</button><button data-act="descartar">Descartar</button>`;
-  if(!h)return cabecera+pie;
-  const e=ejercicio(h.ex), u=historial(S.hist,h.ex,true).pop(), completo=h.sets.length&&h.sets.every(s=>s.ok), p=h.prop;
-  const cal=i===0?`<details class="card"><summary>Calentamiento</summary><p>${/Cuádriceps|Glúteos|Isquios/.test(e.mus)?'10 sentadillas sin peso<br>10 puentes de glúteo':HOMBRO[S.perfil.modo]}</p><p class="mu">Antes del primer ejercicio pesado: 8 reps con la mitad del peso y 4 con tres cuartos. No se apuntan.</p></details>`:'';
-  return `${cabecera}${chips}${cal}
-  <div class="card"><p class="eyebrow">Ejercicio ${i+1} de ${n}</p><h2>${e.nombre}</h2><p class="mu">${h.series} × ${h.min}-${h.max} · RIR ${h.rir} · descanso ${h.desc} s</p>
-  <p class="mu">${u?`Última vez (${fmtF(u.fecha)}): ${u.sets.map(textoSerie).join(' · ')}`:'Sin registros todavía'}</p>
-  <div class="tip">${tipo('Recomendación: '+({inicio:'primera vez',subir:'subir',mantener:'mantener',bajar:'bajar',revisar:'revisar',descarga:'descarga'}[p.accion]||''))}<br><b>${p.kg?`${n1(p.kg)} kg × ${p.reps}`:`${p.reps} repeticiones`}</b><br><span class="mu">${p.por}</span></div>
-  <div class="set"><span></span><span class="hd">${unidadKg(e)}</span><span class="hd">reps</span><span class="hd">RIR</span><span></span></div>
-  ${h.sets.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span class="mu">${j+1}</span><input inputmode="decimal" value="${esc(s.kg)}" data-s="${i},${j},kg"><input inputmode="numeric" value="${esc(s.reps)}" data-s="${i},${j},reps"><select data-s="${i},${j},rir">${[0,1,2,3,4,5].map(r=>opcion(r,r,s.rir)).join('')}</select><button data-ok="${i},${j}" aria-label="${s.ok?'Desmarcar para corregir':'Serie hecha'}">✓</button></div>${s.ok&&s.record?'<p class="mu">🏆 Récord personal</p>':''}`).join('')}
-  <div class="fila"><button data-act="masserie">+ Serie</button><button data-act="menosserie">− Serie</button><button data-act="descansar">Descanso</button></div>
-  <button class="${h.dolor?'on':''}" data-dolor="${i}">${h.dolor?'⚠️ Marcado: me ha molestado':'Me ha molestado'}</button>
-  <details><summary>Técnica y errores</summary>${fichaTexto(e)}</details>
-  <label>Sustituir ejercicio<select data-swap="${i}">${opciones(e.pat,S.perfil.modo).concat(e.modos.includes(S.perfil.modo)?[]:[e]).map(o=>opcion(o.id,o.nombre,e.id)).join('')}</select></label>
-  <button data-act="quitarej">Quitar de este entreno</button></div>
-  <div class="fila">${i>0?`<button data-ir="${i-1}">‹ Anterior</button>`:''}${i<n-1?`<button class="${completo?'pri':''}" data-ir="${i+1}">Siguiente ›</button>`:''}</div>
-  ${pie}`;
+  const i=Math.max(0,Math.min(a.actual,n-1)), h=a.ejercicios[i];
+  const cab=`<div class="cab"><button class="icono" data-go="inicio" aria-label="Salir sin terminar">‹</button><div><b>${esc(a.nombre)}</b><br><span class="mu"><span id="transcurrido">${transcurrido()}</span> · ${seriesHechas()} series</span></div><button data-act="pausar">Pausa</button></div>`;
+  const mas=`<label>Añadir ejercicio<select id="anadirSesion"><option value="">Elegir…</option>${porMusculo()}</select></label><button data-act="fin">Terminar entreno</button><button data-act="descartar">Descartar entreno</button>`;
+  if(!h)return `${cab}<div class="card">${mas}</div>`;
+  const e=ejercicio(h.ex), u=historial(S.hist,h.ex,true).pop(), p=h.prop;
+  const pendiente=h.sets.findIndex(x=>!x.ok), j=h.sel!=null&&h.sets[h.sel]?h.sel:pendiente, x=h.sets[j];
+  const barra=`<div class="tramos">${a.ejercicios.map((y,k)=>`<button class="${k===i?'on':''} ${y.sets.length&&y.sets.every(q=>q.ok)?'hecho':''}" data-ir="${k}" aria-label="Ejercicio ${k+1}">${k+1}</button>`).join('')}</div>`;
+  const paso=(k,t,modo)=>`<div class="paso"><span class="hd">${t}</span><button data-paso="${k},-1" aria-label="Menos ${t}">−</button><input inputmode="${modo}" value="${esc(x[k])}" data-s="${i},${j},${k}" placeholder="—" aria-label="${t}"><button data-paso="${k},1" aria-label="Más ${t}">+</button></div>`;
+  const aprox=e.tipo==='Compuesto'&&e.inc&&j===0&&!x.ok&&numero(x.kg)>0?`<p class="mu aprox">Aproximación: ${n1(redondea(x.kg*0.5,e.inc))} kg × 8 y ${n1(redondea(x.kg*0.75,e.inc))} kg × 4 (no se apuntan).</p>`:'';
+  const calienta=i===0&&!seriesHechas()?`<details class="mini"><summary>Calentamiento</summary><p>${/Cuádriceps|Glúteos|Isquios/.test(e.mus)?'10 sentadillas sin peso<br>10 puentes de glúteo':HOMBRO[S.perfil.modo]}</p></details>`:'';
+  const principal=x?`<button class="pri" data-ok="${i},${j}">${x.ok?'Guardar corrección':`Serie ${j+1} hecha`}</button>`
+    :i<n-1?`<button class="pri" data-ir="${i+1}">Siguiente ejercicio ›</button>`:`<button class="pri" data-act="fin">Terminar entreno</button>`;
+  return `${cab}${barra}
+  <p class="eyebrow">Ejercicio ${i+1} de ${n}</p><h2 class="nombre">${e.nombre}</h2><p class="mu">${h.series} × ${h.min}-${h.max} · RIR ${h.rir} · descanso ${h.desc} s${u?`<br>Última (${fmtF(u.fecha)}): ${u.sets.map(textoSerie).join(' · ')}`:''}</p>
+  <details class="mini consejo"><summary>${({inicio:'Primera vez',subir:'Sube peso',mantener:'Mantén',bajar:'Baja',revisar:'Revisa',descarga:'Descarga'}[p.accion]||'Objetivo')}: ${p.kg?`${n1(p.kg)} kg × ${p.reps}`:`${p.reps} reps`}</summary><p>${tipo('Recomendación')}<br>${p.por}</p></details>
+  ${calienta}
+  <div class="series">${h.sets.map((y,k)=>`<button class="serie ${y.ok?'ok':''} ${k===j?'on':''}" data-sel="${k}"><span>${k+1}</span><b>${y.kg!==''&&+String(y.kg).replace(',','.')>0?esc(y.kg)+' kg × ':''}${esc(y.reps)}</b><span>RIR ${y.rir}</span><span>${y.ok?(y.record?'Récord ✓':'✓'):''}</span></button>`).join('')}</div>
+  ${x?`<div class="card editor">${paso('kg',unidadKg(e),'decimal')}${paso('reps','reps','numeric')}<span class="hd">RIR · repeticiones que te sobraban</span><div class="rir">${[0,1,2,3,4,5].map(r=>`<button class="${+x.rir===r?'on':''}" data-rir="${r}">${r}</button>`).join('')}</div>${x.ok?`<button data-desmarcar="${j}">Desmarcar serie</button>`:''}${aprox}</div>`
+   :'<div class="card"><p>Ejercicio completado.</p></div>'}
+  <div class="fila"><button data-act="masserie">+ Serie</button><button data-act="menosserie">− Serie</button>${i<n-1&&pendiente>=0?'<button data-act="luego">Dejar para luego</button>':''}</div>
+  <details class="card"><summary>Técnica, cambiar y más</summary>${fichaTexto(e)}
+   <label>Sustituir ejercicio<select data-swap="${i}">${opciones(e.pat,S.perfil.modo).concat(e.modos.includes(S.perfil.modo)?[]:[e]).map(o=>opcion(o.id,o.nombre,e.id)).join('')}</select></label>
+   <button class="${h.dolor?'on':''}" data-dolor="${i}">${h.dolor?'Molestia marcada':'Me ha molestado'}</button><button data-act="quitarej">Quitar de este entreno</button>${mas}</details>
+  <div class="dock">${principal}</div>`;
 }
+const seriesHechas=()=>S.activa.ejercicios.reduce((t,h)=>t+h.sets.filter(s=>s.ok).length,0);
+function transcurrido(){const a=S.activa,t=Math.max(0,Math.floor(((a.pausa||Date.now())-a.inicio-a.pausaTotal)/60000));return t+' min'}
 function mapaCuerpo(col){
   const c=m=>col[m]||'#2a2e36';
   const r=(m,x,y,w,h,rx=7)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c(m)}"><title>${m}</title></rect>`;

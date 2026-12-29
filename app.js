@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='2.0';
+const VERSION='2.1';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -7,7 +7,8 @@ function aviso(t){const b=$('#aviso');b.textContent=t;b.style.display='block';cl
 function ir(t){tab=t;render();window.scrollTo(0,0)}
 function render(){
   $('#app').innerHTML=V[tab]();
-  const raiz={progreso:'inicio',historial:'inicio',detalle:'inicio',rutina:'entrenar',editor:'entrenar',criterios:'entrenar',cuerpo:'perfil'}[tab]||tab;
+  document.body.classList.toggle('sesion',tab==='entrenar'&&!!S.activa&&!S.activa.pausa);
+  const raiz={progreso:'inicio',historial:'inicio',detalle:'inicio',rutina:'entrenar',editor:'entrenar',criterios:'entrenar',cuerpo:'perfil',fin:'inicio'}[tab]||tab;
   const ICO={
   inicio:'<path class="f" d="M4 10.5 12 4l8 6.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M2.5 11.5 12 3.8l9.500 7.700M4.5 10.5V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8.500M9.5 21v-5a2.500 2.500 0 0 1 5 0v5"/>',
   entrenar:'<rect class="f" x="4.5" y="6" width="3.5" height="12" rx="1.5"/><rect class="f" x="16" y="6" width="3.500" height="12" rx="1.5"/><rect x="4.5" y="6" width="3.5" height="12" rx="1.5"/><rect x="16" y="6" width="3.5" height="12" rx="1.5"/><path d="M2 10v4M22 10v4M8 12h8"/>',
@@ -30,22 +31,34 @@ function nuevoEj(h){
 }
 function empezar(nombre,diaId,lista){
   if(S.activa&&!confirm('Hay un entreno a medias. ¿Descartarlo?'))return ir('entrenar');
+  marcar.t=0;
   if(!lista.length)return aviso('Ese día no tiene ejercicios. Edita la rutina.');
   S.activa={diaId,nombre,inicio:Date.now(),pausa:null,pausaTotal:0,descarga:enDescarga(),actual:0,descansoFin:0,ejercicios:lista.map(nuevoEj)};
   parar();save();ir('entrenar');despierto();
 }
 const empezarDia=(id,max)=>{const d=S.rutina.dias.find(x=>x.id===id);if(d)empezar(d.nombre,d.id,max?ajustar(d.ejercicios,max):d.ejercicios)};
 const actual=()=>S.activa.ejercicios[S.activa.actual];
+// Un toque: valida, guarda la serie y arranca el descanso. Sobre una serie ya hecha, guarda la corrección.
 function marcar(i,j){
   const h=S.activa.ejercicios[i], s=h.sets[j];
-  if(s.ok){s.ok=false;s.record=false}
-  else{
-    const r=validaSerie(s,ejercicio(h.ex));if(r.error)return aviso(r.error);
-    s.record=!S.activa.descarga&&(esRecord(S.hist,h.ex,r.serie)&&!h.sets.some(x=>x.ok&&marca({kg:numero(x.kg)||0,reps:numero(x.reps)})>=marca(r.serie)));
-    Object.assign(s,r.serie,{ok:true});
+  if(!s.ok&&Date.now()-marcar.t<600)return; // evita marcar dos series con un doble toque
+  const r=validaSerie(s,ejercicio(h.ex));if(r.error)return aviso(r.error);
+  const eraCorreccion=s.ok;
+  const previas=h.sets.filter((x,k)=>k!==j&&x.ok).map(x=>validaSerie(x,ejercicio(h.ex)).serie).filter(Boolean);
+  s.record=!S.activa.descarga&&esRecord(S.hist,h.ex,r.serie)&&!previas.some(x=>marca(x)>=marca(r.serie));
+  Object.assign(s,r.serie,{ok:true});h.sel=null;
+  if(!eraCorreccion){
+    marcar.t=Date.now();
     const sig=h.sets[j+1];if(sig&&!sig.ok)sig.kg=r.serie.kg;
-    descansar(h.desc);
+    descansar(h.desc);if(s.record)aviso('Récord personal.');
   }
+  save();render();
+}
+marcar.t=0;
+function paso(clave,signo){
+  const h=actual(), j=h.sel!=null?h.sel:h.sets.findIndex(x=>!x.ok), s=h.sets[j], e=ejercicio(h.ex);if(!s)return;
+  const salto=clave==='kg'?(e.inc||2.5):1, min=clave==='kg'?0:1, max=clave==='kg'?500:100;
+  s[clave]=Math.round(Math.max(min,Math.min(max,(numero(s[clave])||0)+signo*salto))*100)/100;
   save();render();
 }
 function terminar(){
@@ -60,10 +73,10 @@ function terminar(){
   const fin=a.pausa||Date.now();
   S.hist.push({id:uid(),fecha:fin,diaId:a.diaId,nombre:a.nombre,min:Math.min(600,Math.round((fin-a.inicio-a.pausaTotal)/60000)),descarga:a.descarga,ejercicios:ejs});
   const k=S.rutina.dias.findIndex(d=>d.id===a.diaId);if(k>=0)S.idx=(k+1)%S.rutina.dias.length;
-  cerrar();aviso('Entreno guardado.');
+  verSesion=S.hist[S.hist.length-1].id;cerrar('fin');
 }
 function descartar(t){if(confirm(t))cerrar()}
-function cerrar(){S.activa=null;parar();if(lock){lock.release().catch(()=>{});lock=null}save();ir('inicio')}
+function cerrar(destino='inicio'){S.activa=null;parar();if(lock){lock.release().catch(()=>{});lock=null}save();ir(destino)}
 async function despierto(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
 
 // ----- Descanso (la hora de fin se guarda: sobrevive a cerrar la app) -----
@@ -113,6 +126,7 @@ async function nuevaFoto(file){
 function mueve(l,i,dir){const j=i+(dir==='up'?-1:1);if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]]}
 const dia=()=>S.rutina.dias.find(x=>x.id===editDia);
 const ACT={
+  luego(){const l=S.activa.ejercicios;l.push(...l.splice(S.activa.actual,1));l.forEach(x=>x.sel=null);save();render();window.scrollTo(0,0)},
   exp:exportar,
   descarga(){S.descarga=Date.now();save();render()},
   findescarga(){S.descarga=null;save();render()},
@@ -120,8 +134,8 @@ const ACT={
   reanudar(){S.activa.pausaTotal+=Date.now()-S.activa.pausa;S.activa.pausa=null;save();render();despierto()},
   fin:terminar,
   descartar(){descartar('¿Descartar este entreno? Se perderá lo marcado.')},
-  masserie(){const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min,rir:h.rir};if(h.sets.length>=10)return;h.sets.push({kg:u.kg,reps:u.reps,rir:u.rir,ok:false});save();render()},
-  menosserie(){const h=actual(),u=h.sets[h.sets.length-1];if(!u||(u.ok&&!confirm('Esa serie está marcada. ¿Borrarla?')))return;h.sets.pop();save();render()},
+  masserie(){const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min,rir:h.rir};if(h.sets.length>=10)return;h.sets.push({kg:u.kg,reps:u.reps,rir:u.rir,ok:false});h.sel=null;save();render()},
+  menosserie(){const h=actual(),u=h.sets[h.sets.length-1];if(!u||(u.ok&&!confirm('Esa serie está marcada. ¿Borrarla?')))return;h.sets.pop();h.sel=null;save();render()},
   descansar(){descansar(actual().desc)},
   quitarej(){const h=actual();if(h.sets.some(s=>s.ok)&&!confirm('Perderás sus series marcadas. ¿Quitar?'))return;S.activa.ejercicios.splice(S.activa.actual,1);S.activa.actual=Math.max(0,S.activa.actual-1);save();render()},
   nuevodia(){if(S.rutina.dias.length>=7)return aviso('Máximo 7 días.');const d={id:uid(),clave:null,nombre:'Día nuevo',partes:'',ejercicios:[]};S.rutina.dias.push(d);editDia=d.id;save();ir('editor')},
@@ -142,6 +156,10 @@ document.addEventListener('click',ev=>{
   else if(d.start)empezarDia(d.start);
   else if(d.corto)empezarDia(d.corto,40);
   else if(d.ok)marcar(...par(d.ok).map(Number));
+  else if(d.paso){const [k,v]=par(d.paso);paso(k,+v)}
+  else if(d.rir!==undefined){const h=actual(),j=h.sel!=null?h.sel:h.sets.findIndex(x=>!x.ok);h.sets[j].rir=+d.rir;save();render()}
+  else if(d.sel!==undefined){actual().sel=+d.sel;save();render()}
+  else if(d.desmarcar!==undefined){const h=actual(),x=h.sets[+d.desmarcar];x.ok=false;x.record=false;h.sel=null;save();render()}
   else if(d.ir!==undefined){S.activa.actual=+d.ir;save();render();window.scrollTo(0,0)}
   else if(d.dolor){const h=S.activa.ejercicios[+d.dolor];h.dolor=!h.dolor;save();render()}
   else if(d.editar){editDia=d.editar;ir('editor')}
@@ -160,7 +178,7 @@ document.addEventListener('input',ev=>{
   if(t.id==='busca'){busca=t.value;$('#resultados').innerHTML=listaBiblio();return}
   if(t.dataset.s){const [i,j,k]=t.dataset.s.split(','),s=S.activa.ejercicios[i].sets[j];s[k]=k==='rir'?+t.value:t.value;
     // Corregir una serie ya marcada: si queda inválida, se desmarca
-    if(s.ok&&validaSerie(s,ejercicio(S.activa.ejercicios[i].ex)).error){s.ok=false;t.closest('.set').classList.remove('done')}
+    if(s.ok&&validaSerie(s,ejercicio(S.activa.ejercicios[i].ex)).error)s.ok=false;
     save()}
 });
 document.addEventListener('change',ev=>{
@@ -191,6 +209,9 @@ document.addEventListener('change',ev=>{
 });
 $('#plus').onclick=()=>{S.activa.descansoFin+=30000;save();tic()};
 $('#skip').onclick=()=>{parar();save()};
+$('#menos').onclick=()=>{S.activa.descansoFin-=15000;save();tic()};
+document.addEventListener('focusin',ev=>{if(ev.target.matches('input[inputmode]'))setTimeout(()=>ev.target.select(),0)});
+setInterval(()=>{const t=$('#transcurrido');if(t&&S?.activa)t.textContent=transcurrido()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.activa){despierto();if(S.activa.descansoFin)seguirReloj()}});
 window.addEventListener('error',e=>{console.error(e.message);if(S)aviso('Algo ha fallado. Tus datos guardados siguen ahí; si se repite, avisa.')});
 window.addEventListener('unhandledrejection',e=>console.error(e.reason));
