@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hierro</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Hierro">
+<meta name="theme-color" content="#101214">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#101214;--card:#1a1e22;--line:#2b3137;--tx:#f2f0eb;--mu:#98a1a9;--ac:#e8ff5a;--bad:#ff7a66}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 170px)}
+h1{font-size:30px;margin:6px 0 14px;letter-spacing:-.5px}h2{font-size:19px;margin:0 0 6px}p{margin:6px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.mu{color:var(--mu);font-size:14px}
+button,.file{font:inherit;font-weight:700;border:1px solid var(--line);background:#252a30;color:var(--tx);border-radius:14px;min-height:52px;padding:10px 16px;width:100%;margin-top:8px;display:block;text-align:center}
+button.pri{background:var(--ac);color:#111;border:0;font-size:18px;min-height:62px}
+button.sm{width:auto;min-height:44px;display:inline-block;font-size:14px;margin-right:6px}
+button.on{border-color:var(--ac);color:var(--ac)}
+input,select{font:inherit;font-size:18px;background:#0c0e10;color:var(--tx);border:1px solid var(--line);border-radius:12px;min-height:50px;width:100%;padding:8px;text-align:center}
+label{display:block;color:var(--mu);font-size:14px;margin-top:10px}
+.set{display:grid;grid-template-columns:22px 1fr 1fr 1fr 52px;gap:6px;align-items:center;margin-top:8px}
+.set button{margin:0;padding:0;min-height:50px;font-size:20px}
+.set.done button{background:var(--ac);color:#111}
+.hd{font-size:12px;color:var(--mu);text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0c0e10;border-top:1px solid var(--line);display:flex;padding:4px 4px env(safe-area-inset-bottom)}
+nav button{margin:0;border:0;background:none;color:var(--mu);font-size:12px;padding:8px 0;min-height:60px}
+nav button.on{color:var(--ac)}
+#rest{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 74px);background:var(--ac);color:#111;border-radius:18px;padding:8px 14px;display:none;align-items:center;gap:8px}
+#rest b{font-size:34px;flex:1;font-variant-numeric:tabular-nums}
+#rest button{width:auto;margin:0;background:#111;color:#fff;min-height:48px}
+details summary{color:var(--ac);min-height:36px;padding-top:8px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:13px;color:var(--mu);margin:4px 4px 0 0}
+.tip{border-left:3px solid var(--ac);padding-left:10px;margin:10px 0}
+.warn{border-color:var(--bad)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="rest"><b id="clock"></b><button id="plus">+30 s</button><button id="skip">Saltar</button></div>
+<nav id="nav"></nav>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
