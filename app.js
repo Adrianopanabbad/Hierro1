@@ -1,6 +1,6 @@
 const KEY='hierro_v1';
 const DEF={perfil:{peso:82,altura:183,dias:5,min:60,modo:'g'},idx:0,swaps:{},hist:[],activa:null,copia:null};
-let S=load(), tab='inicio', timer={end:0,id:null}, audio=null, lock=null, minHoy=null, guardaOk=true;
+let S=load(), tab='inicio', timer={end:0,id:null}, audio=null, lock=null, guardaOk=true;
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));return d?{...DEF,...d,perfil:{...DEF.perfil,...d.perfil}}:structuredClone(DEF)}catch(e){return structuredClone(DEF)}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));guardaOk=true}catch(e){guardaOk=false;alert('No se ha podido guardar en el móvil. Exporta una copia desde Perfil.')}}
 const $=s=>document.querySelector(s), ex=id=>EX.find(e=>e.id===id);
@@ -66,7 +66,7 @@ function propuesta(id,min,max,nSeries){
 // ---------- Sesión ----------
 function empezar(dia){
   if(S.activa&&!confirm('Hay un entreno a medias. ¿Descartarlo?'))return;
-  const lista=ajustar(huecos(dia),minHoy||S.perfil.min);
+  const lista=ajustar(huecos(dia),S.perfil.min);
   const descarga=enDescarga();
   if(descarga) lista.forEach(h=>h.series=Math.max(1,Math.round(h.series*.6)));
   S.activa={dia,inicio:Date.now(),descarga,ejercicios:lista.map(nuevoEj)};
@@ -155,7 +155,7 @@ inicio(){
   const copia=S.hist.length&&(!S.copia||Date.now()-S.copia>14*864e5);
   return `<h1>Hierro</h1>
   ${S.activa?`<div class="card"><h2>Entreno a medias</h2><button class="pri" data-go="entrenar">Continuar</button></div>`
-  :`<div class="card"><p class="mu">Te toca</p><h2>${DIAS[d][0]}</h2><button class="pri" data-go="entrenar">Ver y empezar</button></div>`}
+  :`<div class="card"><p class="mu">Te toca · Día ${S.idx%plan().length+1}</p><h2>${PARTES[d]}</h2><button class="pri" data-go="entrenar">Ver y empezar</button></div>`}
   <div class="card"><h2>Esta semana</h2><p>${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series</p></div>
   ${S.hist.slice(-5).reverse().map(s=>`<div class="card"><b>${fmtF(s.fecha)} · ${DIAS[s.dia]?esc(DIAS[s.dia][0]):''}</b><p class="mu">${s.ejercicios.length} ejercicios · ${+s.min||0} min</p></div>`).join('')}
   ${tocaDescarga()?`<div class="card"><h2>¿Semana de descarga?</h2><p class="mu">Llevas unas 6 semanas seguidas. Una semana con menos series ayuda a soltar fatiga.</p><button data-act="descarga">Activar 7 días</button></div>`:''}
@@ -164,13 +164,13 @@ inicio(){
 },
 entrenar(){
   if(S.activa) return sesion();
-  const t=minHoy||S.perfil.min, p=plan(), sig=siguiente();
+  const p=plan(), hoy=S.idx%p.length;
+  const lista=d=>ajustar(huecos(d),S.perfil.min);
+  const filas=l=>l.map(h=>`<p>${ex(h.ex).nombre}<br><span class="mu">${h.series} × ${h.min}-${h.max} · descanso ${h.desc} s</span></p>`).join('');
+  const l=lista(p[hoy]);
   return `<h1>Entrenar</h1>
-  <div class="card"><p class="mu">Dónde entrenas</p>${Object.entries(MODOS).map(([k,n])=>`<button class="sm ${S.perfil.modo===k?'on':''}" data-modo="${k}">${n}</button>`).join('')}
-  <p class="mu">Tiempo de hoy</p>${[30,45,60,75].map(m=>`<button class="sm ${t===m?'on':''}" data-min="${m}">${m} min</button>`).join('')}</div>
-  ${[...new Set([sig,...p])].map(d=>{const l=ajustar(huecos(d),t);return `<div class="card"><h2>${DIAS[d][0]} ${d===sig?'<span class="tag">te toca</span>':''}</h2><p class="mu">unos ${minutos(l)} min</p>
-   ${l.map(h=>`<p>${ex(h.ex).nombre}<br><span class="mu">${h.series} × ${h.min}-${h.max} · descanso ${h.desc} s</span></p>`).join('')}
-   <button class="${d===sig?'pri':''}" data-start="${d}">Empezar</button></div>`}).join('')}
+  <div class="card"><p class="mu">Te toca · Día ${hoy+1} de ${p.length}</p><h2>${DIAS[p[hoy]][0]}</h2><p>${PARTES[p[hoy]]}</p><p class="mu">unos ${minutos(l)} min</p>${filas(l)}<button class="pri" data-start="${p[hoy]}">Empezar</button></div>
+  <div class="card"><h2>Tu plan</h2>${p.map((d,i)=>`<details><summary>Día ${i+1} · ${PARTES[d]}${i===hoy?' (te toca)':''}</summary>${filas(lista(d))}</details>`).join('')}</div>
   ${porque()}`;
 },
 rangos(){return pronto('Rangos','Rangos por ejercicio y músculo con mapa del cuerpo. Se calcularán con lo que registres desde ya.')},
@@ -221,8 +221,6 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('button'); if(!b)return; const d=b.dataset;
   if(d.go){tab=d.go;render();window.scrollTo(0,0)}
   else if(d.start)empezar(d.start);
-  else if(d.min){minHoy=+d.min;render()}
-  else if(d.modo){S.perfil.modo=d.modo;save();render()}
   else if(d.ok)marcar(...d.ok.split(',').map(Number));
   else if(d.dolor){const h=S.activa.ejercicios[+d.dolor];h.dolor=!h.dolor;save();render()}
   else if(d.act==='fin')terminar();
@@ -239,7 +237,7 @@ document.addEventListener('change',ev=>{
   if(t.dataset.swap!==undefined)return cambiar(+t.dataset.swap,t.value);
   const k=t.dataset.p; if(!k)return;
   if(k==='modo')S.perfil.modo=t.value;else{const n=num(t.value);if(n)S.perfil[k]=n}
-  if(k==='min')minHoy=null; if(k==='dias')S.idx=0; save();render();
+  if(k==='dias')S.idx=0; save();render();
 });
 render();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

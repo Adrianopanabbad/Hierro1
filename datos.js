@@ -76,5 +76,6 @@ const DIAS = {
  fullB:['Cuerpo completo B',[C('cad'),C('tirv'),M('emph'),M('uni'),P('escap'),A('tri'),A('abs')]],
  fullC:['Cuerpo completo C',[C('puente'),M('empv'),M('tirh'),A('cuad'),A('aper'),P('lat'),A('curl',2),A('tri',2)]]
 };
+const PARTES={torso:'Pecho, espalda, hombro y brazos',piernaA:'Cuádriceps e isquios',empuje:'Pecho, hombro y tríceps',tiron:'Espalda y bíceps',piernaB:'Glúteos y piernas',fullA:'Cuerpo completo A',fullB:'Cuerpo completo B',fullC:'Cuerpo completo C'};
 const PLANES={3:['fullA','fullB','fullC'],4:['torso','piernaA','torso','piernaB'],5:['torso','piernaA','empuje','tiron','piernaB'],6:['empuje','tiron','piernaA','empuje','tiron','piernaB']};
 const MODOS={g:'Gimnasio',c:'Casa',k:'Calistenia'};
