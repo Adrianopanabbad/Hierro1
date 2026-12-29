@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='2.1';
+const VERSION='3.0';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }

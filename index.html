@@ -77,6 +77,27 @@ body.sesion{padding-bottom:calc(env(safe-area-inset-bottom) + 190px)}
 body.sesion #rest{bottom:calc(env(safe-area-inset-bottom) + 90px)}
 body.sesion #nueva{display:none!important}
 .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.cifras b{display:block;font-size:34px}.cifras span{color:var(--mu);font-size:13px}
+/* Fase 3: identidad HIERRO */
+:root{--hi:"Avenir Next Condensed","Arial Narrow",-apple-system,system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
+h1,h2,.cifras b,#rest b,.cab h1{font-family:var(--hi);font-stretch:condensed;letter-spacing:.2px}
+h1{font-size:40px;font-weight:700;letter-spacing:.2px;margin:2px 0 16px}
+h2{font-weight:700;letter-spacing:.2px}
+.card{background:linear-gradient(180deg,#1a1d22,#131519);border-color:#262a31;box-shadow:inset 0 1px 0 #ffffff0d,0 14px 34px #0008;border-radius:22px}
+.hero{background:radial-gradient(120% 90% at 100% 0%,#d4ff3f26,transparent 60%),linear-gradient(160deg,#1c2210,#121417 70%);border-color:#d4ff3f2e}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.2px;text-transform:none;color:var(--ac);opacity:.9}
+.mu{color:#8a919d}
+button{transition:transform .14s var(--ease),background-color .2s,box-shadow .2s,color .2s}
+button.pri{letter-spacing:.3px}
+.cifras b{font-size:40px;line-height:1}
+.serie{border-radius:16px;background:#1a1d22;border:1px solid transparent}
+.serie.ok{background:#171c09;border-color:#d4ff3f40}
+.serie.ok span:last-child{font-weight:700}
+.set.done button,.serie.ok{transition:transform .2s var(--ease)}
+nav{background:#111316e8;border-color:#262a31}
+nav button.on{background:#d4ff3f14}
+.ico{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:4px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>

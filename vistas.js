@@ -165,7 +165,7 @@ function listaBiblio(){
 function calendario(){
   const hoy=new Date(), m=new Date(hoy.getFullYear(),hoy.getMonth()+mesVer,1), dias=new Set(S.hist.map(s=>diaKey(s.fecha))), r=racha(S.hist,S.perfil.dias,Date.now());
   const celdas=Array((m.getDay()+6)%7).fill('<span></span>').concat(Array.from({length:new Date(m.getFullYear(),m.getMonth()+1,0).getDate()},(_,i)=>{const t=new Date(m.getFullYear(),m.getMonth(),i+1);return `<span class="d ${dias.has(diaKey(t))?'si':''} ${diaKey(t)===diaKey(hoy)?'hoy':''}">${i+1}</span>`}));
-  return `<div class="card"><p class="eyebrow">Racha</p><h2>🔥 ${r.entrenos} ${r.entrenos===1?'entreno':'entrenos'} seguidos</h2><p class="mu">${r.semanas} ${r.semanas===1?'semana completa':'semanas completas'}. Tus ${7-S.perfil.dias} descansos por semana no la rompen.</p>
+  return `<div class="card"><p class="eyebrow">Racha</p><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 4.5 5 4.5 9.5A4.5 4.5 0 0 1 7.5 12c0-2 1-3.2 2-4.5.3 1.6 1 2.5 2 3C11 7.5 11.3 5.2 12 3z"/></svg>${r.entrenos} ${r.entrenos===1?'entreno':'entrenos'} seguidos</h2><p class="mu">${r.semanas} ${r.semanas===1?'semana completa':'semanas completas'}. Tus ${7-S.perfil.dias} descansos por semana no la rompen.</p>
   <div class="mes"><button data-mes="-1" aria-label="Mes anterior">‹</button><b>${m.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</b><button data-mes="1" aria-label="Mes siguiente">›</button></div>
   <div class="cal">${['L','M','X','J','V','S','D'].map(x=>`<span class="hd">${x}</span>`).join('')}${celdas.join('')}</div></div>`;
 }
