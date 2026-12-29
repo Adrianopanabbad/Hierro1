@@ -78,7 +78,7 @@ with sync_playwright() as p:
     g.fill('[data-r="0,0,kg"]','24'); g.press('[data-r="0,0,kg"]','Tab')
     check('editar historial',ev('S.hist.at(-1).ejercicios[0].sets[0].kg')==24 and ev("mejorSerie(historial(S.hist,'press_inc').at(-1).sets).kg")==24)
     # 8 progresión con datos reales
-    check('8 progresión usa lo registrado',ev("propuesta(ejercicio('press_inc'),historial(S.hist,'press_inc'),{series:2,min:6,max:10,rir:2}).kg")==24)
+    check('8 progresión usa lo registrado',ev("propuesta(ejercicio('press_inc'),historial(S.hist,'press_inc'),{series:2,min:6,max:10,rir:2}).kg")==22.5)  # hombro: una sola sesión arriba no basta para subir
     # 9 modificar rutina no toca historial
     antes=ev('JSON.stringify(S.hist)')
     g.click('nav [data-go=entrenar]'); g.click('[data-go=rutina]'); g.click(f'[data-editar="{d["id"]}"]'); g.click('[data-ej="del,0"]')

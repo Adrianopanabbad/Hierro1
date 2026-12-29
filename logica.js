@@ -38,23 +38,59 @@ const mejorMarca=(h,conPeso)=>{const s=comparables(h.sets,conPeso);return s.leng
 // ----- Progresión doble -----
 function redondea(kg,inc){return inc?Math.max(0,Math.round(Math.round(kg/inc)*inc*100)/100):Math.max(0,kg)}
 const pesoTrabajo=x=>Math.max(...x.sets.map(s=>s.kg));
-const enTope=(x,o)=>{const k=pesoTrabajo(x);return x.sets.length>=o.series&&x.sets.every(s=>s.kg===k&&s.reps>=o.max&&s.rir>=Math.min(1,o.rir))};
+// Evalúa UNA serie de trabajo y dice qué peso usar después.
+// o = {min, max, rir}: rango de repeticiones y RIR objetivo del ejercicio.
+const pasoPeso=(kg,inc,signo)=>inc?redondea(Math.max(0,kg+signo*inc),inc):0;
+function evaluaSerie(e,o,s,dolor){
+  const kg=+s.kg||0, R=+s.reps, rir=+s.rir, inc=e.inc||0, arriba=R>=o.max;
+  const baja=motivo=>({accion:'bajar',kg:pasoPeso(kg,inc,-1),motivo});
+  if(dolor)return baja('Te ha molestado: no subas. Baja un escalón o para si vuelve a molestar.');
+  if(R<o.min)return baja(`Llegaste a ${R} repeticiones y el mínimo del rango es ${o.min}.`);
+  if(rir===0&&!arriba)return baja(`Llegaste al fallo con ${R} repeticiones, sin llegar a la parte alta del rango (${o.max}).`);
+  const margen=e.hombro?3:2;
+  const sube=arriba?rir>=margen:(!e.hombro&&rir>=4);
+  if(sube&&inc)return {accion:'subir',kg:pasoPeso(kg,inc,1),motivo:arriba?`Llegaste a ${R}, el tope del rango, con ${rir} repeticiones de sobra.`:`Dentro del rango con ${rir} repeticiones de sobra.`};
+  if(sube)return {accion:'mantener',kg:0,motivo:'Con peso corporal ya tienes margen: sube la dificultad (pausa, lastre) en vez del peso.'};
+  if(e.hombro&&arriba&&rir>=2)return {accion:'mantener',kg,motivo:'Carga el hombro: solo subes con 3 repeticiones de margen en la parte alta.'};
+  if(arriba)return {accion:'mantener',kg,motivo:`Llegaste al tope con solo ${rir} de margen: mantén el peso.`};
+  return {accion:'mantener',kg,motivo:`Dentro del rango (${o.min}-${o.max}) con buen esfuerzo: mantén el peso y busca una repetición más.`};
+}
+// Decide el peso de la próxima sesión a partir de las series hechas (sin calentamiento).
+// Manda la última serie; si alguna serie pidió bajar, se baja.
+function evaluaEjercicio(e,o,sets,dolor){
+  const hechas=sets.filter(s=>+s.reps>0&&s.kg!==''&&s.kg!=null);
+  if(!hechas.length)return null;
+  const ev=hechas.map(s=>evaluaSerie(e,o,s,dolor));
+  const ult=ev[ev.length-1], bajas=ev.filter(x=>x.accion==='bajar');
+  const ultKg=+hechas[hechas.length-1].kg||0;
+  let accion=bajas.length?'bajar':ult.accion, kg, reps, motivo, por;
+  if(accion==='bajar'){
+    kg=Math.min(...bajas.map(x=>x.kg));reps=o.min;motivo=bajas[bajas.length-1].motivo;
+    por=`${motivo} Próxima sesión: ${e.inc?kg+' kg':'una variante más fácil'} × ${reps}.`;
+  }else if(accion==='subir'){
+    kg=ult.kg;reps=o.min;motivo=ult.motivo;
+    por=`${motivo} Próxima sesión: ${kg} kg × ${reps}.`;
+  }else{
+    kg=ultKg;
+    const peor=Math.min(...hechas.filter(s=>(+s.kg||0)===ultKg).map(s=>+s.reps));
+    reps=peor>=o.max?o.max:Math.max(o.min,peor+1);
+    motivo=ult.motivo;
+    por=`${motivo} Próxima sesión: ${e.inc?kg+' kg':'peso corporal'} × ${reps}.`;
+  }
+  return {accion,kg,reps,motivo,por};
+}
+// Recomendación para la próxima sesión, según la última sesión del ejercicio
 function propuesta(e,h,o){
   const u=h[h.length-1];
   if(!u)return {accion:'inicio',kg:null,reps:o.min,por:e.inc?`Primera vez. Elige un peso con el que hagas ${o.min}-${o.max} repeticiones y te sobren 2-3.`:'Primera vez. Haz repeticiones limpias y deja 2 sin hacer.'};
-  const kg=pesoTrabajo(u), top=u.sets.filter(s=>s.kg===kg), peor=Math.min(...top.map(s=>s.reps));
-  if(u.dolor){const nk=redondea(kg*0.9,e.inc);return {accion:'bajar',kg:nk,reps:o.min,por:'La última vez marcaste molestia: baja la carga o las repeticiones y usa un recorrido cómodo. Si vuelve a doler, cambia de ejercicio y consulta a un fisio.'}}
-  if(enTope(u,o)){
-    const p=h[h.length-2];
-    if(e.hombro&&!(p&&enTope(p,o)&&pesoTrabajo(p)===kg))return {accion:'mantener',kg,reps:o.max,por:`Llegaste a ${o.max} en las ${o.series} series. Este ejercicio carga el hombro: repítelo una vez más antes de subir.`};
-    if(!e.inc)return {accion:'revisar',kg,reps:o.max,por:'Ya llegas al tope de repeticiones: hazlo más difícil (bajada de 3-4 s, pausa) o pasa a una variante más dura.'};
-    const nk=redondea(kg+e.inc,e.inc), salto=kg>0?e.inc/kg:0;
-    return {accion:'subir',kg:nk,reps:o.min,por:`${o.max} repeticiones en todas las series con margen: sube a ${nk} kg y vuelve a ${o.min}.`+(salto>0.1?' El salto es grande: si no llegas al mínimo, vuelve al peso anterior.':'')};
-  }
-  if(e.inc&&kg>0&&top.filter(s=>s.reps<o.min).length>top.length/2){const nk=redondea(Math.min(kg-e.inc,kg*0.93),e.inc);return {accion:'bajar',kg:nk,reps:o.min,por:`La mayoría de series quedó por debajo de ${o.min}: baja a ${nk} kg.`}}
-  if(estancado(h))return {accion:'revisar',kg,reps:Math.min(o.max,peor+1),por:'Llevas 3 sesiones sin mejorar con este peso. Revisa sueño, comida, técnica y RIR; si sigue así, quita 1 serie o cambia de variante.'};
-  if(peor>=o.max)return {accion:'mantener',kg,reps:o.max,por:`Para subir, completa las ${o.series} series de ${o.max} con ${kg?'este peso':'buena técnica'} y RIR ${Math.min(1,o.rir)} o más.`};
-  return {accion:'mantener',kg,reps:Math.max(1,Math.min(o.max,peor+1)),por:`Mismo peso y busca 1 repetición más (tu serie más baja fue de ${peor}).`};
+  const r=evaluaEjercicio(e,o,u.sets,u.dolor);
+  // Hombro: subir solo si la sesión anterior también llegó arriba con 3 de margen, con el mismo peso
+  const p=h[h.length-2], kgU=+u.sets.at(-1).kg;
+  if(r.accion==='subir'&&e.hombro&&!(p&&p.sets.length&&p.sets.every(x=>+x.reps>=o.max&&+x.rir>=3&&+x.kg===kgU)))
+    return {accion:'mantener',kg:kgU,reps:o.max,motivo:'Carga el hombro: sube cuando dos sesiones seguidas lleguen arriba con 3 de margen.',por:'Carga el hombro: sube cuando dos sesiones seguidas lleguen arriba con 3 de margen. Próxima sesión: '+kgU+' kg × '+o.max+'.'};
+  if(r.accion==='subir'&&u.sets.length<o.series)return {accion:'mantener',kg:r.kg,reps:r.reps,motivo:`Faltaron series: completa las ${o.series} series para decidir si subes.`,por:`Faltaron series: completa las ${o.series} series para decidir si subes. Próxima sesión: ${r.kg} kg × ${r.reps}.`};
+  if(r.accion==='mantener'&&estancado(h))return {accion:'revisar',kg:r.kg,reps:Math.min(o.max,r.reps),por:'Llevas 3 sesiones sin mejorar con este peso. Revisa sueño, comida, técnica y RIR; si sigue así, quita 1 serie o cambia de variante.'};
+  return r;
 }
 // Tres sesiones seguidas con el mismo peso y sin sumar repeticiones
 function estancado(h){
@@ -196,5 +232,5 @@ function migrar(d){
   return {v:2,guardado:d.guardado||0,perfil:p,rutina,plantillas:(d.plantillas||[]).map(t=>({id:String(t.id||uid()).replace(/[^a-z0-9]/gi,''),nombre:limpiaTexto(t.nombre,'Plantilla'),dias:limpiaRutina(t).dias})),idx:numero(d.idx)||0,hist,activa,cuerpo,copia:d.copia||null,descarga:d.descarga||null,perdidos};
 }
 
-Object.assign(G,{ejercicio,uid,numero,validaSerie,lunes,sumaDias,diaKey,historial,marca,comparables,mejorSerie,tipoCarga,esRecord,mejorMarca,propuesta,estancado,redondea,efectivas,sumaMusculos,volumenRutina,resumen,avisos,huecoNuevo,opciones,minutos,ajustar,generaRutina,racha,RANGOS,rangoDe,mejora,vacio,migrar,limpiaHueco,limpiaTexto});
+Object.assign(G,{ejercicio,uid,numero,validaSerie,lunes,sumaDias,diaKey,historial,marca,comparables,mejorSerie,tipoCarga,esRecord,mejorMarca,propuesta,evaluaSerie,evaluaEjercicio,estancado,redondea,efectivas,sumaMusculos,volumenRutina,resumen,avisos,huecoNuevo,opciones,minutos,ajustar,generaRutina,racha,RANGOS,rangoDe,mejora,vacio,migrar,limpiaHueco,limpiaTexto});
 })(typeof module!=='undefined'?module.exports:window);

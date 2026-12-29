@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='3.0';
+const VERSION='3.1';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -49,12 +49,21 @@ function marcar(i,j){
   Object.assign(s,r.serie,{ok:true});h.sel=null;
   if(!eraCorreccion){
     marcar.t=Date.now();
-    const sig=h.sets[j+1];if(sig&&!sig.ok)sig.kg=r.serie.kg;
     descansar(h.desc);if(s.record)aviso('Récord personal.');
   }
+  prefill(h);
   save();render();
 }
 marcar.t=0;
+// Objetivo del ejercicio en la sesión (rango y RIR)
+const objOf=h=>({series:h.series,min:h.min,max:h.max,rir:h.rir});
+// Rellena el peso de las series pendientes con la recomendación de la última serie hecha (se puede cambiar)
+function prefill(h){
+  const e=ejercicio(h.ex), ult=h.sets.map((x,k)=>x.ok?k:-1).filter(k=>k>=0).pop();
+  if(!e.inc||ult==null||S.activa.descarga)return;
+  const kg=evaluaSerie(e,objOf(h),h.sets[ult],h.dolor).kg;
+  h.sets.forEach(x=>{if(!x.ok)x.kg=kg});
+}
 function paso(clave,signo){
   const h=actual(), j=h.sel!=null?h.sel:h.sets.findIndex(x=>!x.ok), s=h.sets[j], e=ejercicio(h.ex);if(!s)return;
   const salto=clave==='kg'?(e.inc||2.5):1, min=clave==='kg'?0:1, max=clave==='kg'?500:100;

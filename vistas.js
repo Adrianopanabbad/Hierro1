@@ -189,6 +189,7 @@ function sesion(){
   <details class="mini consejo"><summary>${({inicio:'Primera vez',subir:'Sube peso',mantener:'Mantén',bajar:'Baja',revisar:'Revisa',descarga:'Descarga'}[p.accion]||'Objetivo')}: ${p.kg?`${n1(p.kg)} kg × ${p.reps}`:`${p.reps} reps`}</summary><p>${tipo('Recomendación')}<br>${p.por}</p></details>
   ${calienta}
   <div class="series">${h.sets.map((y,k)=>`<button class="serie ${y.ok?'ok':''} ${k===j?'on':''}" data-sel="${k}"><span>${k+1}</span><b>${y.kg!==''&&+String(y.kg).replace(',','.')>0?esc(y.kg)+' kg × ':''}${esc(y.reps)}</b><span>RIR ${y.rir}</span><span>${y.ok?(y.record?'Récord ✓':'✓'):''}</span></button>`).join('')}</div>
+  ${evaluaHtml(h,e)}
   ${x?`<div class="card editor">${paso('kg',unidadKg(e),'decimal')}${paso('reps','reps','numeric')}<span class="hd">RIR · repeticiones que te sobraban</span><div class="rir">${[0,1,2,3,4,5].map(r=>`<button class="${+x.rir===r?'on':''}" data-rir="${r}">${r}</button>`).join('')}</div>${x.ok?`<button data-desmarcar="${j}">Desmarcar serie</button>`:''}${aprox}</div>`
    :'<div class="card"><p>Ejercicio completado.</p></div>'}
   <div class="fila"><button data-act="masserie">+ Serie</button><button data-act="menosserie">− Serie</button>${i<n-1&&pendiente>=0?'<button data-act="luego">Dejar para luego</button>':''}</div>
@@ -196,6 +197,19 @@ function sesion(){
    <label>Sustituir ejercicio<select data-swap="${i}">${opciones(e.pat,S.perfil.modo).concat(e.modos.includes(S.perfil.modo)?[]:[e]).map(o=>opcion(o.id,o.nombre,e.id)).join('')}</select></label>
    <button class="${h.dolor?'on':''}" data-dolor="${i}">${h.dolor?'Molestia marcada':'Me ha molestado'}</button><button data-act="quitarej">Quitar de este entreno</button>${mas}</details>
   <div class="dock">${principal}</div>`;
+}
+// Aviso de peso tras la última serie (o próxima sesión si el ejercicio está completo)
+const textoAccion=(r,e)=>r.accion==='subir'?`Sube a ${n1(r.kg)} kg`:r.accion==='bajar'?(e.inc?`Baja a ${n1(r.kg)} kg`:'Baja la dificultad'):(e.inc?`Mantén ${n1(r.kg)} kg`:'Mantén el peso corporal');
+function evaluaHtml(h,e){
+  if(S.activa.descarga)return '';
+  const o=objOf(h), hechas=h.sets.filter(x=>x.ok);
+  if(!hechas.length)return '';
+  const ult=h.sets.map((x,k)=>x.ok?k:-1).filter(k=>k>=0).pop();
+  const r=evaluaSerie(e,o,h.sets[ult],h.dolor);
+  const aviso=`<div class="evalua ${r.accion}"><b>${textoAccion(r,e)}</b><span>${r.motivo}</span></div>`;
+  if(hechas.length<h.sets.length)return aviso;
+  const p=evaluaEjercicio(e,o,hechas,h.dolor);
+  return `${aviso}<div class="evalua ${p.accion}"><b>Próxima sesión: ${textoAccion(p,e)} × ${p.reps}</b><span>${p.motivo}</span></div>`;
 }
 const seriesHechas=()=>S.activa.ejercicios.reduce((t,h)=>t+h.sets.filter(s=>s.ok).length,0);
 function transcurrido(){const a=S.activa,t=Math.max(0,Math.floor(((a.pausa||Date.now())-a.inicio-a.pausaTotal)/60000));return t+' min'}

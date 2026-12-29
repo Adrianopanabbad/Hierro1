@@ -20,7 +20,8 @@ test('progresión doble',()=>{
   const p=(h,id='remo_apoyo')=>L.propuesta(e(id),L.historial(h,id),o);
   assert.equal(p([]).accion,'inicio');
   let r=p([ses(1,'remo_apoyo',[[20,10,2],[20,9,2],[20,9,1]])]);assert.deepEqual([r.accion,r.kg,r.reps],['mantener',20,10]);
-  r=p([ses(1,'remo_apoyo',[[20,12,2],[20,12,1],[20,12,1]])]);assert.deepEqual([r.accion,r.kg,r.reps],['subir',22,8]);
+  r=p([ses(1,'remo_apoyo',[[20,12,2],[20,12,2],[20,12,2]])]);assert.deepEqual([r.accion,r.kg,r.reps],['subir',22,8]);
+  assert.equal(p([ses(1,'remo_apoyo',[[20,12,2],[20,12,1],[20,12,1]])]).accion,'mantener','una serie sin margen frena la subida');
   // al tope pero sin margen, o sin completar las series: no sube
   assert.equal(p([ses(1,'remo_apoyo',[[20,12,0],[20,12,0],[20,12,0]])]).accion,'mantener');
   assert.equal(p([ses(1,'remo_apoyo',[[20,12,2],[20,12,2]])]).accion,'mantener');
@@ -30,9 +31,10 @@ test('progresión doble',()=>{
   const igual=[1,2,3].map(f=>ses(f,'remo_apoyo',[[20,9,1],[20,9,1],[20,9,1]]));assert.equal(p(igual).accion,'revisar');
 });
 test('hombro: dos sesiones al tope antes de subir',()=>{
-  const top=f=>ses(f,'press_inc',[[20,12,2],[20,12,2],[20,12,2]]);
+  const top=f=>ses(f,'press_inc',[[20,12,3],[20,12,3],[20,12,3]]);
   assert.equal(L.propuesta(e('press_inc'),L.historial([top(1)],'press_inc'),o).accion,'mantener');
   assert.equal(L.propuesta(e('press_inc'),L.historial([top(1),top(2)],'press_inc'),o).accion,'subir');
+  assert.equal(L.propuesta(e('press_inc'),L.historial([top(1),ses(2,'press_inc',[[20,12,2],[20,12,2],[20,12,2]])],'press_inc'),o).accion,'mantener','con 2 de margen no basta');
 });
 test('volumen: principal 1, secundario 0,5 y RIR > 4 no cuenta',()=>{
   const r=L.resumen([ses(lun+DIA,'remo_polea',[[40,10,2],[40,10,2],[40,10,5]])],lun,lun+7*DIA);
@@ -61,4 +63,17 @@ test('migración desde la versión anterior sin perder registros',()=>{
   assert.equal(n.v,2);assert.equal(n.hist.length,1);assert.equal(n.hist[0].ejercicios[0].sets.length,2);assert.equal(n.hist[0].nombre,'Torso');assert.equal(n.idx,1);assert.equal(n.rutina.dias.length,5);
   assert.deepEqual(L.migrar(JSON.parse(JSON.stringify(n))).hist,n.hist,'estable al volver a cargar');
   assert.throws(()=>L.migrar({a:1}));
+});
+
+test('por serie: subir, mantener y bajar',()=>{
+  const eq=L.evaluaSerie, E={inc:2.5}, O={min:8,max:12,rir:2};
+  assert.deepEqual([eq(E,O,{kg:20,reps:12,rir:2},false).accion,eq(E,O,{kg:20,reps:12,rir:2},false).kg],['subir',22.5]);
+  assert.equal(eq(E,O,{kg:20,reps:10,rir:2},false).accion,'mantener');
+  assert.equal(eq(E,O,{kg:20,reps:10,rir:4},false).accion,'subir','dentro del rango con 4 de sobra');
+  assert.equal(eq(E,O,{kg:20,reps:7,rir:2},false).accion,'bajar','por debajo del mínimo');
+  assert.equal(eq(E,O,{kg:20,reps:9,rir:0},false).kg,17.5,'fallo fuera de la parte alta');
+  assert.equal(eq(E,O,{kg:20,reps:12,rir:0},false).accion,'mantener','fallo en la parte alta');
+  assert.equal(eq(E,O,{kg:20,reps:12,rir:2},true).accion,'bajar','molestia nunca sube');
+  assert.equal(eq({inc:0},O,{kg:0,reps:12,rir:3},false).accion,'mantener','peso corporal no sube kilos');
+  assert.equal(eq({inc:2.5,hombro:true},O,{kg:10,reps:12,rir:2},false).accion,'mantener','hombro necesita 3 de margen');
 });
