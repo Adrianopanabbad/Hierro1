@@ -179,7 +179,7 @@ function sesion(){
   const e=ejercicio(h.ex), u=historial(S.hist,h.ex,true).pop(), p=h.prop;
   const pendiente=h.sets.findIndex(x=>!x.ok), j=h.sel!=null&&h.sets[h.sel]?h.sel:pendiente, x=h.sets[j];
   const barra=`<div class="tramos">${a.ejercicios.map((y,k)=>`<button class="${k===i?'on':''} ${y.sets.length&&y.sets.every(q=>q.ok)?'hecho':''}" data-ir="${k}" aria-label="Ejercicio ${k+1}">${k+1}</button>`).join('')}</div>`;
-  const paso=(k,t,modo)=>`<div class="paso"><span class="hd">${t}</span><button data-paso="${k},-1" aria-label="Menos ${t}">−</button><input inputmode="${modo}" value="${esc(x[k])}" data-s="${i},${j},${k}" placeholder="—" aria-label="${t}"><button data-paso="${k},1" aria-label="Más ${t}">+</button></div>`;
+  const paso=(k,t,modo)=>`<div class="paso"><span class="hd">${t}</span><div class="pasoFila"><button data-paso="${k},-1" aria-label="Menos ${t}">−</button><input inputmode="${modo}" value="${esc(x[k])}" data-s="${i},${j},${k}" placeholder="—" aria-label="${t}"><button data-paso="${k},1" aria-label="Más ${t}">+</button></div></div>`;
   const aprox=e.tipo==='Compuesto'&&e.inc&&j===0&&!x.ok&&numero(x.kg)>0?`<p class="mu aprox">Aproximación: ${n1(redondea(x.kg*0.5,e.inc))} kg × 8 y ${n1(redondea(x.kg*0.75,e.inc))} kg × 4 (no se apuntan).</p>`:'';
   const calienta=i===0&&!seriesHechas()?`<details class="mini"><summary>Calentamiento</summary><p>${/Cuádriceps|Glúteos|Isquios/.test(e.mus)?'10 sentadillas sin peso<br>10 puentes de glúteo':HOMBRO[S.perfil.modo]}</p></details>`:'';
   const principal=x?`<button class="pri" data-ok="${i},${j}">${x.ok?'Guardar corrección':`Serie ${j+1} hecha`}</button>`
@@ -190,8 +190,8 @@ function sesion(){
   ${calienta}
   <div class="series">${h.sets.map((y,k)=>`<button class="serie ${y.ok?'ok':''} ${k===j?'on':''}" data-sel="${k}"><span>${k+1}</span><b>${y.kg!==''&&+String(y.kg).replace(',','.')>0?esc(y.kg)+' kg × ':''}${esc(y.reps)}</b><span>RIR ${y.rir}</span><span>${y.ok?(y.record?'Récord ✓':'✓'):''}</span></button>`).join('')}</div>
   ${evaluaHtml(h,e)}
-  ${x?`<div class="card editor">${paso('kg',unidadKg(e),'decimal')}${paso('reps','reps','numeric')}<span class="hd">RIR · repeticiones que te sobraban</span><div class="rir">${[0,1,2,3,4,5].map(r=>`<button class="${+x.rir===r?'on':''}" data-rir="${r}">${r}</button>`).join('')}</div>${x.ok?`<button data-desmarcar="${j}">Desmarcar serie</button>`:''}${aprox}</div>`
-   :'<div class="card"><p>Ejercicio completado.</p></div>'}
+  ${x?`<div class="card editor"><div class="pares">${paso('kg',unidadKg(e),'decimal')}${paso('reps','reps','numeric')}</div><span class="hd">RIR · repeticiones que te sobraban</span><div class="rir">${[0,1,2,3,4,5].map(r=>`<button class="${+x.rir===r?'on':''}" data-rir="${r}">${r}</button>`).join('')}</div>${x.ok?`<button data-desmarcar="${j}">Desmarcar serie</button>`:''}${aprox}</div>`
+   :''}
   <div class="fila"><button data-act="masserie">+ Serie</button><button data-act="menosserie">− Serie</button>${i<n-1&&pendiente>=0?'<button data-act="luego">Dejar para luego</button>':''}</div>
   <details class="card"><summary>Técnica, cambiar y más</summary>${fichaTexto(e)}
    <label>Sustituir ejercicio<select data-swap="${i}">${opciones(e.pat,S.perfil.modo).concat(e.modos.includes(S.perfil.modo)?[]:[e]).map(o=>opcion(o.id,o.nombre,e.id)).join('')}</select></label>
@@ -209,7 +209,7 @@ function evaluaHtml(h,e){
   const aviso=`<div class="evalua ${r.accion}"><b>${textoAccion(r,e)}</b><span>${r.motivo}</span></div>`;
   if(hechas.length<h.sets.length)return aviso;
   const p=evaluaEjercicio(e,o,hechas,h.dolor);
-  return `${aviso}<div class="evalua ${p.accion}"><b>Próxima sesión: ${textoAccion(p,e)} × ${p.reps}</b><span>${p.motivo}</span></div>`;
+  return `${aviso}<div class="evalua ${p.accion}"><b>Próxima sesión: ${textoAccion(p,e)} × ${p.reps}</b><span>Basado en las ${hechas.length} series de este ejercicio.</span></div>`;
 }
 const seriesHechas=()=>S.activa.ejercicios.reduce((t,h)=>t+h.sets.filter(s=>s.ok).length,0);
 function transcurrido(){const a=S.activa,t=Math.max(0,Math.floor(((a.pausa||Date.now())-a.inicio-a.pausaTotal)/60000));return t+' min'}

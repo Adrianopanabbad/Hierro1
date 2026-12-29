@@ -1,13 +1,17 @@
 // Estado y acciones
-const VERSION='3.1';
+const VERSION='3.2';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
 function aviso(t){const b=$('#aviso');b.textContent=t;b.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>b.style.display='none',4500)}
 function ir(t){tab=t;render();window.scrollTo(0,0)}
 function render(){
+  const rest=$('#rest');
+  document.body.insertBefore(rest,$('#nav'));   // sacarla antes de repintar, para no perderla
   $('#app').innerHTML=V[tab]();
-  document.body.classList.toggle('sesion',tab==='entrenar'&&!!S.activa&&!S.activa.pausa);
+  const enSesion=tab==='entrenar'&&!!S.activa&&!S.activa.pausa;
+  document.body.classList.toggle('sesion',enSesion);
+  if(enSesion)$('#app').prepend(rest);          // en la sesión, el descanso va arriba y no tapa los botones
   const raiz={progreso:'inicio',historial:'inicio',detalle:'inicio',rutina:'entrenar',editor:'entrenar',criterios:'entrenar',cuerpo:'perfil',fin:'inicio'}[tab]||tab;
   const ICO={
   inicio:'<path class="f" d="M4 10.5 12 4l8 6.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M2.5 11.5 12 3.8l9.500 7.700M4.5 10.5V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8.500M9.5 21v-5a2.500 2.500 0 0 1 5 0v5"/>',

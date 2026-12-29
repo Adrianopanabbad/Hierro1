@@ -34,6 +34,10 @@ with sync_playwright() as p:
     check(f'subir: "{t1}"', 'Sube a' in t1 and abs(p1-(K+inc))<0.01)
     check(f'la serie siguiente sale con {K+inc} kg', abs(p1-(K+inc))<0.01)
     g.screenshot(path='/tmp/p_subir.png')
+    # con el descanso activo, la barra no tapa los botones de serie ni el principal
+    r=g.locator('#rest').bounding_box(); f=g.locator('.fila').bounding_box(); d=g.locator('.dock').bounding_box()
+    check('descanso no tapa botones de serie', r and f and (r['y']+r['height']<=f['y'] or r['y']>=f['y']+f['height']))
+    check('descanso no tapa el botón principal', r and d and r['y']+r['height']<=d['y']+5 or (r and d and r['y']>=d['y']+d['height']))
     # Serie 2 (con el peso que sale): dentro del rango con poca reserva -> mantiene
     serie(1,K+inc,mn+1,2); t2=aviso(); p2=siguiente()
     check(f'mantener: "{t2}"', 'Mantén' in t2 and abs(p2-(K+inc))<0.01)
