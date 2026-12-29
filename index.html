@@ -37,7 +37,7 @@ label{display:block;color:var(--mu);font-size:14px;margin-top:12px}
 nav{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#17191ee6;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:26px;display:flex;padding:5px;box-shadow:0 12px 34px #000a}
 nav button{margin:0;background:none;color:var(--mu);font-size:11px;padding:7px 0;min-height:56px;border-radius:20px}
 nav button.on{color:var(--ac);background:#d4ff3f17;box-shadow:none}
-nav svg{display:block;margin:0 auto 3px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav svg{display:block;margin:0 auto 3px;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #rest{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 86px);background:var(--ac);color:#111;border-radius:22px;padding:10px 14px;display:none;align-items:center;gap:8px;box-shadow:0 10px 30px #0008}
 #rest b{font-size:36px;flex:1;font-variant-numeric:tabular-nums}
 #rest button{width:auto;margin:0;background:#111;color:#fff;min-height:48px}
@@ -46,13 +46,35 @@ details summary{color:var(--ac);font-weight:600;min-height:40px;padding-top:10px
 .tip{background:#d4ff3f12;border-radius:16px;padding:12px 14px;margin:12px 0}
 .warn{border-color:var(--bad)}
 table{border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid var(--line)}
+nav svg .f{fill:currentColor;stroke:none;opacity:.22}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.cal .d{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--soft);font-size:14px;color:var(--mu)}
+.cal .si{background:var(--ac);color:#111;font-weight:800}.cal .hoy{box-shadow:inset 0 0 0 2px var(--tx)}
+.mes{display:flex;align-items:center;justify-content:space-between;margin:8px 0}.mes b::first-letter{text-transform:uppercase}.mes b{display:block}
+.mes button{width:48px;min-height:44px;margin:0;font-size:22px}
+.volver{width:auto;min-height:44px;margin:0 0 6px;display:inline-block}
+.fila{display:flex;gap:8px}.fila button{flex:1;padding:8px}
+.rejilla{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end}.rejilla label{margin-top:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}.chips button{width:48px;min-width:48px;min-height:48px;margin:0;padding:0}.chips .hecho{background:var(--ac);color:#111}.chips .on{box-shadow:inset 0 0 0 2px var(--tx)}
+.cab{display:flex;gap:10px;align-items:center;justify-content:space-between}.cab h1{font-size:28px}.cab button{width:auto;margin:0;min-height:46px}
+button.lista{text-align:left;font-weight:400}
+.tipo{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--mu);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-bottom:4px}
+table{width:100%;text-align:left}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.fotos figure{margin:0}.fotos img{width:100%;border-radius:14px}.fotos figcaption{font-size:13px;color:var(--mu)}
+#aviso,#nueva{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:9;display:none;background:#f5f6f7;color:#111;border-radius:16px;padding:14px;font-weight:600}
+#nueva{top:auto;bottom:calc(env(safe-area-inset-bottom) + 90px)}#nueva button{background:#111;color:#fff;min-height:44px}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<div id="aviso" role="status"></div>
+<div id="nueva">Hay una versión nueva.<button onclick="location.reload()">Actualizar ahora</button></div>
 <div id="rest"><b id="clock"></b><button id="plus">+30 s</button><button id="skip">Saltar</button></div>
 <nav id="nav"></nav>
 <script src="datos.js"></script>
+<script src="logica.js"></script>
+<script src="almacen.js"></script>
+<script src="vistas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

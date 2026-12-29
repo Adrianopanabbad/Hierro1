@@ -1,0 +1,64 @@
+// Pruebas de la lógica de entrenamiento:  node --test tests/
+const test=require('node:test'), assert=require('node:assert');
+const L=require('../logica.js'), {EX}=require('../datos.js');
+const e=id=>L.ejercicio(id);
+const ses=(fecha,ex,sets,extra={})=>({id:'s'+fecha,fecha,ejercicios:[{ex,plan:sets.length,sets:sets.map(([kg,reps,rir])=>({kg,reps,rir})),...extra}],min:50,nombre:'x'});
+const o={series:3,min:8,max:12,rir:2};
+const DIA=864e5, lun=L.lunes(new Date('2026-12-07T12:00').getTime());
+
+test('catálogo sin duplicados y completo',()=>{
+  assert.equal(new Set(EX.map(x=>x.id)).size,EX.length);
+  assert.equal(new Set(EX.map(x=>x.nombre)).size,EX.length);
+  EX.forEach(x=>assert.ok(x.tipo&&x.equipo&&x.tec&&x.mus,x.id));
+});
+test('validación de series',()=>{
+  assert.ok(L.validaSerie({kg:'22,5',reps:'10',rir:2},e('press_inc')).serie.kg===22.5);
+  for(const malo of [{kg:'',reps:10,rir:2},{kg:-1,reps:10,rir:2},{kg:20,reps:0,rir:2},{kg:20,reps:8.5,rir:2},{kg:20,reps:8,rir:9},{kg:'abc',reps:8,rir:1}])
+    assert.ok(L.validaSerie(malo,e('press_inc')).error,JSON.stringify(malo));
+});
+test('progresión doble',()=>{
+  const p=(h,id='remo_apoyo')=>L.propuesta(e(id),L.historial(h,id),o);
+  assert.equal(p([]).accion,'inicio');
+  let r=p([ses(1,'remo_apoyo',[[20,10,2],[20,9,2],[20,9,1]])]);assert.deepEqual([r.accion,r.kg,r.reps],['mantener',20,10]);
+  r=p([ses(1,'remo_apoyo',[[20,12,2],[20,12,1],[20,12,1]])]);assert.deepEqual([r.accion,r.kg,r.reps],['subir',22,8]);
+  // al tope pero sin margen, o sin completar las series: no sube
+  assert.equal(p([ses(1,'remo_apoyo',[[20,12,0],[20,12,0],[20,12,0]])]).accion,'mantener');
+  assert.equal(p([ses(1,'remo_apoyo',[[20,12,2],[20,12,2]])]).accion,'mantener');
+  assert.equal(p([ses(1,'remo_apoyo',[[20,6,0],[20,6,0],[20,8,0]])]).accion,'bajar');
+  assert.equal(p([ses(1,'remo_apoyo',[[20,9,1],[20,9,1],[20,9,1]],{dolor:true})]).accion,'bajar');
+  r=p([ses(1,'remo_apoyo',[[20,12,2]])]);assert.match(r.por,/completa las 3 series/);
+  const igual=[1,2,3].map(f=>ses(f,'remo_apoyo',[[20,9,1],[20,9,1],[20,9,1]]));assert.equal(p(igual).accion,'revisar');
+});
+test('hombro: dos sesiones al tope antes de subir',()=>{
+  const top=f=>ses(f,'press_inc',[[20,12,2],[20,12,2],[20,12,2]]);
+  assert.equal(L.propuesta(e('press_inc'),L.historial([top(1)],'press_inc'),o).accion,'mantener');
+  assert.equal(L.propuesta(e('press_inc'),L.historial([top(1),top(2)],'press_inc'),o).accion,'subir');
+});
+test('volumen: principal 1, secundario 0,5 y RIR > 4 no cuenta',()=>{
+  const r=L.resumen([ses(lun+DIA,'remo_polea',[[40,10,2],[40,10,2],[40,10,5]])],lun,lun+7*DIA);
+  assert.deepEqual([r.series,r.efectivas,r.mus.Espalda,r.mus['Bíceps'],r.kilos,r.freq.Espalda],[3,2,2,1,1200,1]);
+  assert.equal(L.resumen([ses(lun,'press_inc',[[20,10,2]])],lun,lun+DIA).kilos,400,'dos mancuernas');
+});
+test('récords y rangos',()=>{
+  const h=[ses(1,'remo_polea',[[40,10,2]]),ses(2,'remo_polea',[[50,10,2]])];
+  assert.ok(L.esRecord(h,'remo_polea',{kg:55,reps:10}));assert.ok(!L.esRecord(h,'remo_polea',{kg:45,reps:10}));
+  assert.equal(Math.round(L.mejora(h,'remo_polea')),25);assert.equal(L.rangoDe(25)[0],'Oro');
+});
+test('racha: los descansos previstos no la rompen',()=>{
+  const h=[0,1,2,3,4].map(i=>({fecha:lun+i*DIA+3600e3}));
+  assert.equal(L.racha(h,5,lun+9*DIA).entrenos,5);
+  assert.equal(L.racha(h,5,lun+15*DIA).entrenos,0);
+});
+test('rutinas: todas las combinaciones caben en el tiempo',()=>{
+  for(const m of ['g','c','k'])for(const d of [3,4,5,6])for(const t of [45,60]){
+    const r=L.generaRutina(d,m,t);assert.equal(r.dias.length,d);
+    r.dias.forEach(x=>{assert.ok(x.ejercicios.length>=3);assert.ok(L.minutos(x.ejercicios)<=t+3,`${m}${d} ${t} ${L.minutos(x.ejercicios)}`)});
+  }
+});
+test('migración desde la versión anterior sin perder registros',()=>{
+  const v1={perfil:{peso:82,altura:183,dias:5,min:60,modo:'g'},idx:1,swaps:{},activa:null,hist:[{fecha:5,dia:'torso',min:55,ejercicios:[{ex:'press_inc',plan:3,sets:[{kg:20,reps:8,rir:2},{kg:0,reps:5}]}]}]};
+  const n=L.migrar(v1);
+  assert.equal(n.v,2);assert.equal(n.hist.length,1);assert.equal(n.hist[0].ejercicios[0].sets.length,2);assert.equal(n.hist[0].nombre,'Torso');assert.equal(n.idx,1);assert.equal(n.rutina.dias.length,5);
+  assert.deepEqual(L.migrar(JSON.parse(JSON.stringify(n))).hist,n.hist,'estable al volver a cargar');
+  assert.throws(()=>L.migrar({a:1}));
+});

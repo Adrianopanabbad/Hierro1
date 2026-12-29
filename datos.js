@@ -64,18 +64,62 @@ const EX = [
 ['elev_pier','Elevaciones de piernas','abs','gck','Abdomen',[],0,0,'Tumbado o colgado. Sube la pelvis, sin balanceo.']
 ].map(e=>({id:e[0],nombre:e[1],pat:e[2],modos:e[3],mus:e[4],sec:e[5],inc:e[6],hombro:!!e[7],tec:e[8]}));
 
-// Hueco: [patrón, series, repMin, repMax, descanso_s]
-const C=(p,s=3)=>[p,s,6,10,150], M=(p,s=3)=>[p,s,8,12,120], A=(p,s=3)=>[p,s,10,15,90], P=(p,s=3)=>[p,s,12,20,75];
-const DIAS = {
- torso:['Torso',[C('empinc'),C('tirv'),M('emph'),M('tirh'),P('lat'),P('escap',2),A('curl',2),A('tri',2)]],
- piernaA:['Pierna A',[C('sent'),C('cad'),M('uni',2),A('cuad'),A('femo'),P('gem'),A('abs',2)]],
- empuje:['Empuje',[M('emph'),M('empinc'),M('empv',2),A('aper',2),P('lat',4),A('tri'),P('escap',2)]],
- tiron:['Tirón',[M('tirh',4),M('tirv'),A('tirh',2),P('escap'),A('curl',4),P('lat',2)]],
- piernaB:['Pierna B',[C('puente'),M('sent'),A('femo'),M('uni',2),A('cuad',2),P('gem'),A('abs',2)]],
- fullA:['Cuerpo completo A',[C('sent'),C('empinc'),M('tirh'),A('femo'),P('lat'),A('curl'),P('gem')]],
- fullB:['Cuerpo completo B',[C('cad'),C('tirv'),M('emph'),M('uni'),P('escap'),A('tri'),A('abs')]],
- fullC:['Cuerpo completo C',[C('puente'),M('empv'),M('tirh'),A('cuad'),A('aper'),P('lat'),A('curl',2),A('tri',2)]]
+// Clasificación: compuesto (varias articulaciones) o aislamiento, y material
+const COMPUESTOS=['empinc','emph','empv','tirv','tirh','sent','uni','cad','puente'];
+function equipoDe(e){
+  const n=e.nombre.toLowerCase();
+  if(/mancuerna/.test(n))return 'Mancuernas';
+  if(/multipower/.test(n)&&!/máquina o/.test(n))return 'Multipower';
+  if(/polea|jalón al pecho|face pull/.test(n))return 'Polea';
+  if(/barra t|con barra|barra z/.test(n))return 'Barra';
+  if(/máquina|contractora|prensa|hack|pec deck|curl femoral|extensión de cuádriceps|gemelos/.test(n)&&e.modos==='g')return 'Máquina';
+  if(/dominadas|fondos|invertido en barra/.test(n))return 'Barra o paralelas';
+  if(e.modos==='g')return 'Banco o máquina';
+  return 'Peso corporal';
+}
+EX.forEach(e=>{
+  if(['bulgara','zancada'].includes(e.id))e.porLado=true;
+  if(['rdl_1','puente_1','gemelo_1'].includes(e.id))e.porLado=true;
+  e.tipo=COMPUESTOS.includes(e.pat)||['flex_def','flex_dia'].includes(e.id)?'Compuesto':'Aislamiento';
+  e.equipo=equipoDe(e);
+});
+
+// Objetivo recomendado: [series, repMin, repMax, RIR, descanso_s]
+function objetivo(e,clase){
+  const t={C:[3,6,10,2,150],M:[3,8,12,2,120],A:[3,10,15,1,90],P:[3,12,20,1,75]}[clase||(e.tipo==='Compuesto'?'M':'A')];
+  const o={series:t[0],min:t[1],max:t[2],rir:t[3],desc:t[4]};
+  if(!e.inc){o.min=Math.max(o.min,8);o.max=Math.max(o.max+5,15)}
+  return o;
+}
+const H=(pat,clase,series=3)=>[pat,clase,series];
+const DIAS={
+ torso:['Torso','Pecho, espalda, hombro y brazos',[H('empinc','C'),H('tirv','C'),H('emph','M'),H('tirh','M'),H('lat','P'),H('escap','P',2),H('curl','A',2),H('tri','A',2)]],
+ piernaA:['Pierna A','Cuádriceps e isquios',[H('sent','C'),H('cad','C'),H('uni','M',2),H('cuad','A'),H('femo','A'),H('gem','P'),H('abs','A',2)]],
+ empuje:['Empuje','Pecho, hombro y tríceps',[H('emph','M'),H('empinc','M'),H('empv','M',2),H('aper','A',2),H('lat','P',4),H('tri','A'),H('escap','P',2)]],
+ tiron:['Tirón','Espalda y bíceps',[H('tirh','M',4),H('tirv','M'),H('tirh','A',2),H('escap','P'),H('curl','A',4),H('lat','P',2)]],
+ piernaB:['Pierna B','Glúteos y piernas',[H('puente','C'),H('sent','M'),H('femo','A'),H('uni','M',2),H('cuad','A',2),H('gem','P'),H('abs','A',2)]],
+ fullA:['Cuerpo completo A','Sentadilla, pecho y espalda',[H('sent','C'),H('empinc','C'),H('tirh','M'),H('femo','A'),H('lat','P'),H('curl','A'),H('gem','P')]],
+ fullB:['Cuerpo completo B','Cadera, espalda y pecho',[H('cad','C'),H('tirv','C'),H('emph','M'),H('uni','M'),H('escap','P'),H('tri','A'),H('abs','A')]],
+ fullC:['Cuerpo completo C','Glúteo, hombro y brazos',[H('puente','C'),H('empv','M'),H('tirh','M'),H('cuad','A'),H('aper','A'),H('lat','P'),H('curl','A',2),H('tri','A',2)]]
 };
-const PARTES={torso:'Pecho, espalda, hombro y brazos',piernaA:'Cuádriceps e isquios',empuje:'Pecho, hombro y tríceps',tiron:'Espalda y bíceps',piernaB:'Glúteos y piernas',fullA:'Cuerpo completo A',fullB:'Cuerpo completo B',fullC:'Cuerpo completo C'};
 const PLANES={3:['fullA','fullB','fullC'],4:['torso','piernaA','torso','piernaB'],5:['torso','piernaA','empuje','tiron','piernaB'],6:['empuje','tiron','piernaA','empuje','tiron','piernaB']};
 const MODOS={g:'Gimnasio',c:'Casa',k:'Calistenia'};
+const ERRORES={empinc:['Separar los codos a 90° del torso','Rebotar abajo o perder el apoyo de las escápulas'],
+emph:['Adelantar los hombros al final','Acortar el recorrido para cargar más'],
+aper:['Abrir más de lo que el hombro tolera','Convertirlo en un press doblando mucho los codos'],
+empv:['Arquear la zona lumbar','Bajar de forma brusca'],
+lat:['Coger impulso con el cuerpo','Encoger los hombros hacia las orejas'],
+tirv:['Tirar solo con los brazos','Balancear el torso hacia atrás'],
+tirh:['Encoger los hombros','Usar la inercia del tronco'],
+escap:['Cargar demasiado peso','Tirar con el cuello'],
+curl:['Mover los codos hacia delante','Balancearse para subir'],
+tri:['Abrir los codos','No llegar a extender del todo'],
+sent:['Que las rodillas se vayan hacia dentro','Quedarse a medio recorrido'],
+uni:['Impulsarse con la pierna de atrás','Perder el equilibrio por ir rápido'],
+cad:['Redondear la espalda','Doblar las rodillas como en una sentadilla'],
+puente:['Arquear la espalda arriba','No completar la extensión de cadera'],
+cuad:['Lanzar el peso','Bajar sin control'],
+femo:['Despegar la cadera','Acortar el recorrido'],
+gem:['Rebotar abajo','Recorrido muy corto'],
+abs:['Tirar con los brazos o el cuello','Usar balanceo']};
+if(typeof module!=='undefined')module.exports={EX,DIAS,PLANES,MODOS,ERRORES,objetivo};

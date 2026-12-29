@@ -1,295 +1,211 @@
-const KEY='hierro_v1';
-const DEF={perfil:{peso:82,altura:183,dias:5,min:60,modo:'g'},idx:0,swaps:{},hist:[],activa:null,copia:null};
-let S=load(), tab='inicio', verEx=null, timer={end:0,id:null}, audio=null, lock=null, guardaOk=true;
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));return d?{...DEF,...d,perfil:{...DEF.perfil,...d.perfil}}:structuredClone(DEF)}catch(e){return structuredClone(DEF)}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));guardaOk=true}catch(e){guardaOk=false;alert('No se ha podido guardar en el móvil. Exporta una copia desde Perfil.')}}
-const $=s=>document.querySelector(s), ex=id=>EX.find(e=>e.id===id);
-const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>=0?n:null};
-const fmtF=d=>new Date(d).toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+// Estado y acciones
+const VERSION='2.0';
+let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
 
-// ---------- Rutina ----------
-const plan=()=>PLANES[S.perfil.dias];
-function opciones(pat){return EX.filter(e=>e.pat===pat&&e.modos.includes(S.perfil.modo))}
-function huecos(dia){
-  const usados=[];
-  return DIAS[dia][1].map((h,i)=>{
-    const [pat,series,min,max,desc]=h, ops=opciones(pat); if(!ops.length)return null;
-    const key=S.perfil.modo+':'+dia+':'+i;
-    let e=ops.find(o=>o.id===S.swaps[key]);
-    if(!e){const libres=ops.filter(o=>!usados.includes(o.id));const l=libres.length?libres:ops;
-      // en el segundo día que se repite un patrón se usa otra variante
-      e=l[(dia==='piernaB'&&(pat==='sent'||pat==='femo'))?Math.min(1,l.length-1):0]}
-    usados.push(e.id);
-    const r=e.inc?[min,max]:[Math.max(min,8),Math.max(max+5,15)];
-    return {key,ex:e.id,series,min:r[0],max:r[1],desc};
-  }).filter(Boolean);
-}
-const minutos=l=>Math.round(5+l.reduce((t,h)=>t+1+h.series*(45+h.desc)/60,0));
-// Recorta: primero series de los accesorios, luego descansos cortos, luego ejercicios del final
-function ajustar(lista,max){
-  const l=lista.map(h=>({...h}));
-  for(let i=l.length-1;i>=0&&minutos(l)>max;i--) if(l[i].series>2&&i>1) l[i].series=2;
-  if(minutos(l)>max) l.forEach(h=>h.desc=Math.max(60,h.desc-30));
-  while(minutos(l)>max&&l.length>3) l.pop();
-  for(let i=l.length-1;i>=0&&minutos(l)>max;i--) l[i].series=2;
-  return l;
-}
-function sumaMusculos(v,id,n){
-  const e=ex(id), parte=m=>m!=='Hombro'?m:e.pat==='lat'?'Hombro lateral':(e.pat==='escap'||e.pat==='tirh')?'Hombro posterior':'Hombro anterior';
-  const a=parte(e.mus);v[a]=(v[a]||0)+n;e.sec.forEach(m=>{const b=parte(m);v[b]=(v[b]||0)+n/2});
-}
-const ordena=v=>Object.entries(v).sort((a,b)=>b[1]-a[1]);
-function volumen(){const v={};plan().forEach(d=>huecos(d).forEach(h=>sumaMusculos(v,h.ex,h.series)));return ordena(v)}
-
-// ---------- Progreso ----------
-// Marca de una serie: fuerza estimada (fórmula de Epley) o repeticiones si no hay peso
-const marca=s=>s.kg>0?+s.kg*(1+(+s.reps)/30):+s.reps;
-const mejorSerie=sets=>sets.reduce((m,x)=>!m||(+x.kg>+m.kg&&+x.kg>0&&!(+m.kg>0))||marca(x)>marca(m)?x:m,null);
-const textoSerie=x=>+x.kg>0?`${+x.kg} kg × ${+x.reps}`:`${+x.reps} reps`;
-// Con lastre y sin lastre no se comparan entre sí
-const comparables=(sets,kg)=>sets.filter(x=>(+x.kg>0)===(kg>0));
-function esRecord(id,serie){
-  const antes=comparables(historial(id).flatMap(h=>h.sets),+serie.kg);
-  return antes.length>0&&marca(serie)>Math.max(...antes.map(marca))+0.01;
-}
-const lunes=(atras=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*atras);return d.getTime()};
-function resumen(desde,hasta){
-  const ses=S.hist.filter(s=>s.fecha>=desde&&s.fecha<hasta), r={entrenos:ses.length,series:0,min:0,kilos:0,mus:{}};
-  ses.forEach(s=>{r.min+=+s.min||0;s.ejercicios.forEach(x=>{const mano=ex(x.ex).nombre.includes('mancuerna')?2:1;r.series+=x.sets.length;sumaMusculos(r.mus,x.ex,x.sets.length);x.sets.forEach(y=>r.kilos+=(+y.kg||0)*(+y.reps||0)*mano)})});
-  return r;
-}
-function grafica(pts,uni){
-  const W=320,H=170,v=pts.map(p=>p.v);let lo=Math.min(...v),hi=Math.max(...v);if(hi===lo){hi+=1;lo=Math.max(0,lo-1)}
-  const x=i=>pts.length===1?W/2:44+i*(W-56)/(pts.length-1), y=n=>16+(hi-n)/(hi-lo)*(H-44), f=n=>Math.round(n*10)/10;
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolución en ${uni}">
-  ${[hi,lo].map(n=>`<line x1="40" x2="${W-6}" y1="${y(n)}" y2="${y(n)}" stroke="#262a31"/><text x="0" y="${y(n)+4}" fill="#98a1a9" font-size="11">${f(n)}</text>`).join('')}
-  <polyline fill="none" stroke="#d4ff3f" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p.v)).join(' ')}"/>
-  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#d4ff3f"/>`).join('')}
-  <text x="40" y="${H-6}" fill="#98a1a9" font-size="11">${fmtF(pts[0].fecha)}</text>${pts.length>1?`<text x="${W-6}" y="${H-6}" text-anchor="end" fill="#98a1a9" font-size="11">${fmtF(pts[pts.length-1].fecha)}</text>`:''}</svg>`;
+function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
+function aviso(t){const b=$('#aviso');b.textContent=t;b.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>b.style.display='none',4500)}
+function ir(t){tab=t;render();window.scrollTo(0,0)}
+function render(){
+  $('#app').innerHTML=V[tab]();
+  const raiz={progreso:'inicio',historial:'inicio',detalle:'inicio',rutina:'entrenar',editor:'entrenar',criterios:'entrenar',cuerpo:'perfil'}[tab]||tab;
+  const ICO={
+  inicio:'<path class="f" d="M4 10.5 12 4l8 6.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M2.5 11.5 12 3.8l9.500 7.700M4.5 10.5V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8.500M9.5 21v-5a2.500 2.500 0 0 1 5 0v5"/>',
+  entrenar:'<rect class="f" x="4.5" y="6" width="3.5" height="12" rx="1.5"/><rect class="f" x="16" y="6" width="3.500" height="12" rx="1.5"/><rect x="4.5" y="6" width="3.5" height="12" rx="1.5"/><rect x="16" y="6" width="3.5" height="12" rx="1.5"/><path d="M2 10v4M22 10v4M8 12h8"/>',
+  rangos:'<path class="f" d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3.500v1.500A3.500 3.500 0 0 0 7 11M17 6h3.500v1.500A3.500 3.500 0 0 1 17 11M12 14v3.500M8 21h8M9.500 21c0-2.300 1-3.500 2.500-3.500s2.500 1.200 2.500 3.500"/>',
+  biblioteca:'<path class="f" d="M12 6.500C10 4.800 7 4.500 3 5v13c4-.5 7-.2 9 1.500z"/><path d="M12 6.500C10 4.800 7 4.500 3 5v13c4-.5 7-.2 9 1.500 2-1.700 5-2 9-1.500V5c-4-.5-7-.2-9 1.500zM12 6.500v13"/>',
+  perfil:'<circle class="f" cx="12" cy="8" r="4.2"/><circle cx="12" cy="8" r="4.2"/><path d="M4 21c.6-4.2 4-6.2 8-6.2s7.400 2 8 6.200"/>'};
+  $('#nav').innerHTML=Object.keys(ICO).map(k=>`<button class="${raiz===k?'on':''}" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
 }
 
-// ---------- Sobrecarga progresiva ----------
-const historial=id=>S.hist.filter(s=>!s.descarga).flatMap(s=>s.ejercicios.filter(x=>x.ex===id&&x.sets.length).map(x=>({...x,fecha:s.fecha})));
-function propuesta(id,min,max,nSeries){
-  const e=ex(id), h=historial(id), u=h[h.length-1];
-  if(!u) return {kg:null,reps:min,por:e.inc?`Primera vez: elige un peso con el que hagas ${min}-${max} repeticiones dejando 2-3 sin hacer.`:`Primera vez: haz repeticiones limpias dejando 2 sin hacer.`};
-  const kg=Math.max(...u.sets.map(s=>s.kg||0)), top=u.sets.filter(s=>(s.kg||0)===kg);
-  const peor=Math.min(...top.map(s=>s.reps));
-  const red=x=>e.inc?Math.max(0,Math.round(x/e.inc)*e.inc):0;
-  if(u.dolor) return {kg:e.inc?red(kg*0.9):0,reps:min,por:'La última vez marcaste molestia. Bajo un 10 % (o haz menos repeticiones), recorrido cómodo. Si vuelve a doler, cambia de ejercicio y consulta a un fisio.'};
-  const arriba=x=>{const k=Math.max(...x.sets.map(s=>s.kg||0));return x.sets.length>=Math.min(nSeries,x.plan||nSeries)&&x.sets.every(s=>(s.kg||0)===k&&s.reps>=max&&s.rir>=1)};
-  if(arriba(u)){
-    const p=h[h.length-2];
-    if(e.hombro&&!(p&&arriba(p)&&Math.max(...p.sets.map(s=>s.kg||0))===kg))
-      return {kg,reps:max,por:`Llegaste a ${max} en todo. Como este ejercicio pide hombro, confírmalo una sesión más antes de subir.`};
-    return e.inc?{kg:red(kg+e.inc),reps:min,por:`Completaste ${max} repeticiones en todas las series con margen: sube ${e.inc} kg y vuelve a ${min}.`}
-      :{kg:0,reps:max,por:'Ya llegas al tope: hazlo más difícil (baja en 3-4 s, pausa de 2 s) o cambia a una variante más dura.'};
-  }
-  if(peor<min&&e.inc&&kg>0) return {kg:red(Math.min(kg-e.inc,kg*0.93)),reps:min,por:`Alguna serie quedó por debajo de ${min}: baja un poco el peso para trabajar en el rango.`};
-  return {kg,reps:Math.min(max,peor+1),por:`Mismo peso y busca 1 repetición más (la peor serie fue de ${peor}).`};
-}
-
-// ---------- Sesión ----------
-function empezar(dia){
-  if(S.activa&&!confirm('Hay un entreno a medias. ¿Descartarlo?'))return;
-  const lista=ajustar(huecos(dia),S.perfil.min);
-  const descarga=enDescarga();
-  if(descarga) lista.forEach(h=>h.series=Math.max(1,Math.round(h.series*.6)));
-  S.activa={dia,inicio:Date.now(),descarga,ejercicios:lista.map(nuevoEj)};
-  if(descarga) S.activa.ejercicios.forEach(h=>{h.prop.por='Semana de descarga: mismo peso que la última vez, menos series y deja 3-4 repeticiones sin hacer.';h.sets.forEach(s=>s.rir=3)});
-  save();tab='entrenar';render();window.scrollTo(0,0);despierto();
-}
-const enDescarga=()=>S.descarga&&Date.now()-S.descarga<7*864e5;
-const tocaDescarga=()=>S.hist.length>=20&&!enDescarga()&&Date.now()-Math.max(S.descarga||0,S.hist[0].fecha)>42*864e5;
+// ----- Sesión -----
 function nuevoEj(h){
-  let p=propuesta(h.ex,h.min,h.max,h.series);
-  if(enDescarga()){const u=historial(h.ex).pop();if(u)p={...p,kg:Math.max(...u.sets.map(s=>s.kg||0)),reps:h.min}}
-  return {...h,plan:h.series,dolor:false,prop:p,sets:Array.from({length:h.series},()=>({kg:p.kg??'',reps:p.reps,rir:2,ok:false}))};
+  let p=propuesta(ejercicio(h.ex),historial(S.hist,h.ex),h);
+  let series=h.series;
+  if(enDescarga()){
+    const u=historial(S.hist,h.ex).pop();
+    p={accion:'descarga',kg:u?Math.max(...u.sets.map(s=>s.kg)):null,reps:h.min,por:'Semana de descarga: mismo peso, menos series y deja 3-4 repeticiones sin hacer.'};
+    series=Math.max(1,Math.round(series*0.6));
+  }
+  return {...h,series,dolor:false,prop:p,sets:Array.from({length:series},()=>({kg:p.kg??(ejercicio(h.ex).inc?'':0),reps:p.reps,rir:enDescarga()?3:h.rir,ok:false}))};
 }
-function cambiar(i,id){
-  const h=S.activa?S.activa.ejercicios[i]:null;
-  if(h.sets.some(s=>s.ok)&&!confirm('Se perderán las series de este ejercicio. ¿Cambiar?'))return render();
-  S.swaps[h.key]=id;
-  const n=huecos(S.activa.dia).find(x=>x.key===h.key);
-  S.activa.ejercicios[i]=nuevoEj({...n,series:h.plan,desc:h.desc});save();render();
+function empezar(nombre,diaId,lista){
+  if(S.activa&&!confirm('Hay un entreno a medias. ¿Descartarlo?'))return ir('entrenar');
+  if(!lista.length)return aviso('Ese día no tiene ejercicios. Edita la rutina.');
+  S.activa={diaId,nombre,inicio:Date.now(),pausa:null,pausaTotal:0,descarga:enDescarga(),actual:0,descansoFin:0,ejercicios:lista.map(nuevoEj)};
+  parar();save();ir('entrenar');despierto();
 }
+const empezarDia=(id,max)=>{const d=S.rutina.dias.find(x=>x.id===id);if(d)empezar(d.nombre,d.id,max?ajustar(d.ejercicios,max):d.ejercicios)};
+const actual=()=>S.activa.ejercicios[S.activa.actual];
 function marcar(i,j){
-  const h=S.activa.ejercicios[i], s=h.sets[j], e=ex(h.ex);
-  if(!s.ok){
-    if(!num(s.reps)) return alert('Escribe las repeticiones.');
-    if(e.inc&&num(s.kg)===null) return alert('Escribe los kilos (0 si es sin peso).');
-    s.record=!S.activa.descarga&&esRecord(h.ex,{kg:num(s.kg)||0,reps:num(s.reps)});
-    s.ok=true;descansar(h.desc);
-    const sig=h.sets[j+1]; if(sig&&!sig.ok) sig.kg=s.kg;
-  } else s.ok=false;
+  const h=S.activa.ejercicios[i], s=h.sets[j];
+  if(s.ok){s.ok=false;s.record=false}
+  else{
+    const r=validaSerie(s,ejercicio(h.ex));if(r.error)return aviso(r.error);
+    s.record=!S.activa.descarga&&(esRecord(S.hist,h.ex,r.serie)&&!h.sets.some(x=>x.ok&&marca({kg:numero(x.kg)||0,reps:numero(x.reps)})>=marca(r.serie)));
+    Object.assign(s,r.serie,{ok:true});
+    const sig=h.sets[j+1];if(sig&&!sig.ok)sig.kg=r.serie.kg;
+    descansar(h.desc);
+  }
   save();render();
 }
 function terminar(){
-  const a=S.activa;
-  const ejs=a.ejercicios.map(h=>({ex:h.ex,plan:h.plan,dolor:h.dolor,sets:h.sets.filter(s=>s.ok).map(s=>({kg:num(s.kg)||0,reps:num(s.reps),rir:s.rir}))})).filter(x=>x.sets.length);
-  if(!ejs.length){if(!confirm('No has marcado ninguna serie. ¿Descartar el entreno?'))return}
-  else{
-    S.hist.push({fecha:Date.now(),dia:a.dia,descarga:!!a.descarga,min:Math.round((Date.now()-a.inicio)/60000),ejercicios:ejs});
-    const p=plan();let k=p.indexOf(a.dia,S.idx%p.length);if(k<0)k=p.indexOf(a.dia);S.idx=(k+1)%p.length;
+  const a=S.activa, ejs=[];
+  for(const h of a.ejercicios){
+    const sets=h.sets.filter(s=>s.ok).map(s=>validaSerie(s,ejercicio(h.ex)).serie).filter(Boolean);
+    if(sets.length)ejs.push({ex:h.ex,plan:h.series,dolor:h.dolor,sets});
   }
-  S.activa=null;parar();if(lock){lock.release().catch(()=>{});lock=null}
-  save();tab='inicio';render();window.scrollTo(0,0);
+  if(!ejs.length)return descartar('No has marcado ninguna serie. ¿Descartar el entreno?');
+  const pendientes=a.ejercicios.reduce((n,h)=>n+h.sets.filter(s=>!s.ok).length,0);
+  if(pendientes&&!confirm(`Quedan ${pendientes} series sin marcar y no se guardarán. ¿Terminar?`))return;
+  const fin=a.pausa||Date.now();
+  S.hist.push({id:uid(),fecha:fin,diaId:a.diaId,nombre:a.nombre,min:Math.min(600,Math.round((fin-a.inicio-a.pausaTotal)/60000)),descarga:a.descarga,ejercicios:ejs});
+  const k=S.rutina.dias.findIndex(d=>d.id===a.diaId);if(k>=0)S.idx=(k+1)%S.rutina.dias.length;
+  cerrar();aviso('Entreno guardado.');
 }
+function descartar(t){if(confirm(t))cerrar()}
+function cerrar(){S.activa=null;parar();if(lock){lock.release().catch(()=>{});lock=null}save();ir('inicio')}
 async function despierto(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
 
-// ---------- Descanso ----------
+// ----- Descanso (la hora de fin se guarda: sobrevive a cerrar la app) -----
 function pitido(){try{for(let i=0;i<3;i++){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;o.connect(g);g.connect(audio.destination);g.gain.value=.3;o.start(audio.currentTime+i*.3);o.stop(audio.currentTime+i*.3+.18)}}catch(e){}}
 function descansar(seg){
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
-  timer.end=Date.now()+seg*1000;clearInterval(timer.id);timer.id=setInterval(tic,250);$('#rest').style.display='flex';tic();
+  S.activa.descansoFin=Date.now()+seg*1000;save();seguirReloj();
 }
+function seguirReloj(){clearInterval(reloj);reloj=setInterval(tic,250);$('#rest').style.display='flex';tic()}
 function tic(){
-  const r=Math.ceil((timer.end-Date.now())/1000);
-  if(r<=0){parar();pitido();return}
+  const r=Math.ceil(((S.activa?.descansoFin||0)-Date.now())/1000);
+  if(r<=0){const sonar=r>-3;parar();if(sonar){pitido();aviso('Descanso terminado.')}return}
   $('#clock').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');
 }
-function parar(){clearInterval(timer.id);$('#rest').style.display='none'}
-$('#plus').onclick=()=>{timer.end+=30000;tic()};$('#skip').onclick=parar;
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.activa)despierto()});
+function parar(){clearInterval(reloj);$('#rest').style.display='none';if(S?.activa)S.activa.descansoFin=0}
 
-// ---------- Copia de seguridad ----------
+// ----- Copia de seguridad y fotos -----
 async function exportar(){
-  const f=new File([JSON.stringify(S)],'hierro-copia-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'});
+  let f2=[];try{f2=await Almacen.fotos()}catch(e){}
+  const f=new File([JSON.stringify({...S,fotos:f2})],'hierro-copia-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'});
   try{
-    if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f]});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
     else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
     S.copia=Date.now();save();render();
-  }catch(e){}
+  }catch(e){if(e.name!=='AbortError')aviso('No se pudo exportar la copia.')}
 }
-function importar(file){
-  file.text().then(t=>{
-    const d=JSON.parse(t);
-    if(!d.perfil||!Array.isArray(d.hist)||!d.hist.every(s=>Array.isArray(s.ejercicios)&&s.ejercicios.every(x=>ex(x.ex)&&Array.isArray(x.sets)))||!PLANES[d.perfil.dias]||!MODOS[d.perfil.modo]) throw 0;
-    if(!confirm('Esto sustituye los datos actuales. ¿Continuar?'))return;
-    S={...structuredClone(DEF),...d,activa:null};save();render();
-  }).catch(()=>alert('Ese archivo no es una copia válida de Hierro.'));
+async function importar(file){
+  let d,n;
+  try{d=JSON.parse(await file.text());n=migrar(d)}catch(e){return aviso('Ese archivo no es una copia válida de Hierro.')}
+  if(!confirm(`La copia tiene ${n.hist.length} entrenos y sustituye los ${S.hist.length} actuales. ¿Continuar?`))return;
+  try{for(const f of d.fotos||[])if(esFoto(f))await Almacen.ponFoto({id:String(f.id),fecha:+f.fecha,img:f.img})}catch(e){aviso('No se pudieron restaurar las fotos.')}
+  delete n.perdidos;n.activa=null;S=n;save();await cargarFotos();ir('inicio');aviso('Copia restaurada.');
+}
+const esFoto=f=>f&&+f.fecha>0&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.img);
+async function cargarFotos(){try{fotos=(await Almacen.fotos()).filter(esFoto).sort((a,b)=>a.fecha-b.fecha)}catch(e){fotos=[]}}
+async function nuevaFoto(file){
+  try{
+    const url=URL.createObjectURL(file), im=new Image();im.src=url;await im.decode();
+    const k=Math.min(1,1280/Math.max(im.width,im.height)), c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    await Almacen.ponFoto({id:uid(),fecha:Date.now(),img:c.toDataURL('image/jpeg',0.82)});
+    await cargarFotos();render();aviso('Foto guardada.');
+  }catch(e){aviso('No se pudo guardar la foto.')}
 }
 
-const HOMBRO={g:'2 × 15 rotación externa con polea o goma, muy ligera<br>2 × 10 flexiones de escápulas (brazos rectos)',c:'2 × 10 flexiones de escápulas (brazos rectos)<br>2 × 10 elevaciones en Y boca abajo',k:'2 × 10 flexiones de escápulas<br>2 × 8 retracciones de escápulas colgado, sin doblar codos'};
-
-// ---------- Vistas ----------
-const siguiente=()=>plan()[S.idx%plan().length];
-const semana=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return S.hist.filter(s=>s.fecha>=d.getTime())};
-const pronto=(t,x)=>`<h1>${t}</h1><div class="card"><h2>Llega en la siguiente parte</h2><p class="mu">${x}</p></div>`;
-const V={
-progreso(){
-  const a=resumen(lunes(),Infinity), b=resumen(lunes(1),lunes());
-  const fila=(n,x,y,u='')=>`<tr><td>${n}</td><td><b>${x.toLocaleString('es-ES')}${u}</b></td><td class="mu">${y.toLocaleString('es-ES')}${u}</td></tr>`;
-  const ids=[...new Set(S.hist.slice().reverse().flatMap(s=>s.ejercicios.map(x=>x.ex)))];
-  if(!ids.length) return `<h1>Progreso</h1><div class="card"><p>Cuando termines tu primer entreno verás aquí gráficas, récords y el resumen semanal.</p></div>`;
-  const id=ids.includes(verEx)?verEx:ids[0];
-  const todo=historial(id).concat(S.hist.filter(s=>s.descarga).flatMap(s=>s.ejercicios.filter(x=>x.ex===id).map(x=>({...x,fecha:s.fecha})))).sort((p,q)=>p.fecha-q.fecha);
-  const conPeso=todo.some(h=>h.sets.some(x=>+x.kg>0));
-  const ses=todo.map(h=>({fecha:h.fecha,sets:comparables(h.sets,conPeso?1:0)})).filter(h=>h.sets.length);
-  const rec=mejorSerie(ses.flatMap(h=>h.sets));
-  return `<h1>Progreso</h1>
-  <div class="card"><h2>Esta semana</h2><table style="width:100%;text-align:left"><tr><th></th><th>Ahora</th><th class="mu">Anterior</th></tr>
-  ${fila('Entrenos',a.entrenos,b.entrenos)}${fila('Series',a.series,b.series)}${fila('Tiempo',a.min,b.min,' min')}${fila('Kilos totales',Math.round(a.kilos),Math.round(b.kilos),' kg')}</table>
-  <details><summary>Series por músculo</summary>${ordena({...b.mus,...a.mus}).map(([m])=>`<p>${m}: <b>${a.mus[m]||0}</b> <span class="mu">(antes ${b.mus[m]||0})</span></p>`).join('')}</details></div>
-  <div class="card"><h2>Por ejercicio</h2><select id="verEx">${ids.map(i=>`<option value="${i}" ${i===id?'selected':''}>${ex(i).nombre}</option>`).join('')}</select>
-  <p>🏆 Récord: <b>${textoSerie(rec)}</b></p>
-  <p class="mu">${conPeso?'Fuerza estimada (kg): combina peso y repeticiones de tu mejor serie.':'Repeticiones de tu mejor serie.'}</p>
-  ${grafica(ses.map(h=>({fecha:h.fecha,v:Math.max(...h.sets.map(marca))})),conPeso?'kg':'repeticiones')}
-  ${ses.slice(-8).reverse().map(h=>`<p><span class="mu">${fmtF(h.fecha)}</span> · ${h.sets.map(textoSerie).join(', ')}</p>`).join('')}</div>`;
-},
-inicio(){
-  const d=siguiente(), w=semana();
-  const copia=S.hist.length&&(!S.copia||Date.now()-S.copia>14*864e5);
-  return `<h1>Hierro</h1>
-  ${S.activa?`<div class="card"><h2>Entreno a medias</h2><button class="pri" data-go="entrenar">Continuar</button></div>`
-  :`<div class="card hero"><p class="eyebrow">Te toca · Día ${S.idx%plan().length+1}</p><h2>${PARTES[d]}</h2><button class="pri" data-go="entrenar">Ver y empezar</button></div>`}
-  <div class="card"><h2>Esta semana</h2> <div class="dots">${Array.from({length:S.perfil.dias},(_,i)=>`<i class="${i<w.length?'ok':''}"></i>`).join('')}</div><p class="mu">${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series</p></div>
-  ${S.hist.slice(-5).reverse().map(s=>`<div class="card"><b>${fmtF(s.fecha)} · ${DIAS[s.dia]?esc(DIAS[s.dia][0]):''}</b><p class="mu">${s.ejercicios.length} ejercicios · ${+s.min||0} min</p></div>`).join('')}
-  <button data-go="progreso">📈 Ver mi progreso</button><br>
-  ${tocaDescarga()?`<div class="card"><h2>¿Semana de descarga?</h2><p class="mu">Llevas unas 6 semanas seguidas. Una semana con menos series ayuda a soltar fatiga.</p><button data-act="descarga">Activar 7 días</button></div>`:''}
-  ${enDescarga()?`<div class="card"><p>Semana de descarga activa.</p></div>`:''}
-  ${copia?`<div class="card warn"><p>Hace tiempo que no guardas una copia.</p><button data-act="exp">Exportar copia</button></div>`:''}`;
-},
-entrenar(){
-  if(S.activa) return sesion();
-  const p=plan(), hoy=S.idx%p.length;
-  const lista=d=>ajustar(huecos(d),S.perfil.min);
-  const filas=l=>l.map(h=>`<p>${ex(h.ex).nombre}<br><span class="mu">${h.series} × ${h.min}-${h.max} · descanso ${h.desc} s</span></p>`).join('');
-  const l=lista(p[hoy]);
-  return `<h1>Entrenar</h1>
-  <div class="card hero"><p class="eyebrow">Te toca · Día ${hoy+1} de ${p.length}</p><h2>${DIAS[p[hoy]][0]}</h2><p>${PARTES[p[hoy]]}</p><p class="mu">unos ${minutos(l)} min</p>${filas(l)}<button class="pri" data-start="${p[hoy]}">Empezar</button></div>
-  <div class="card"><h2>Tu plan</h2>${p.map((d,i)=>`<details><summary>Día ${i+1} · ${PARTES[d]}${i===hoy?' (te toca)':''}</summary>${filas(lista(d))}</details>`).join('')}</div>
-  ${porque()}`;
-},
-rangos(){return pronto('Rangos','Rangos por ejercicio y músculo con mapa del cuerpo. Se calcularán con lo que registres desde ya.')},
-biblioteca(){return pronto('Biblioteca','Buscador, técnica y errores comunes. Mientras, cada ejercicio trae su técnica dentro del entreno.')},
-perfil(){
-  const p=S.perfil, sel=(k,vals,f)=>`<select data-p="${k}">${vals.map(v=>`<option value="${v}" ${p[k]==v?'selected':''}>${f(v)}</option>`).join('')}</select>`;
-  return `<h1>Perfil</h1><div class="card">
-  <label>Peso (kg)</label><input inputmode="decimal" data-p="peso" value="${esc(p.peso)}">
-  <label>Altura (cm)</label><input inputmode="numeric" data-p="altura" value="${esc(p.altura)}">
-  <label>Días por semana</label>${sel('dias',[3,4,5,6],v=>v+' días')}
-  <label>Tiempo por sesión</label>${sel('min',[30,45,60,75],v=>v+' min')}
-  <label>Material</label>${sel('modo',['g','c','k'],v=>({g:'Gimnasio completo',c:'Casa: solo mi cuerpo',k:'Parque: barras y paralelas'}[v]))}</div>
-  <div class="card"><h2>Copia de seguridad</h2><p class="mu">Última: ${S.copia?fmtF(S.copia):'nunca'}. Guárdala en Archivos o iCloud.</p>
-  <button data-act="exp">Exportar copia</button><label class="file">Restaurar copia<input type="file" accept=".json,application/json" id="imp" hidden></label></div>`;
-}};
-function porque(){
-  return `<div class="card"><h2>Por qué esta rutina</h2>
-  <details><summary>Reparto</summary><p>Con ${S.perfil.dias} días, los músculos grandes se trabajan unas dos veces por semana o más. Lo que más pesa es el total de series semanales; repartirlo permite hacer series de más calidad. Al ser flexible, las sesiones van en orden: haz la que toque el día que puedas.</p></details>
-  <details><summary>Volumen semanal por músculo</summary><p>Más series dan más músculo, pero cada serie extra aporta menos. Orientación para los grandes: unas 10-20 por semana. Gemelos y abdomen quedan por debajo para que la sesión quepa en tu tiempo. Una serie de un músculo que solo ayuda cuenta como media.</p>${volumen().map(([m,v])=>`<span class="tag">${m} ${v}</span>`).join('')}</details>
-  <details><summary>Repeticiones y esfuerzo</summary><p>Se crece en rangos muy variados si te esfuerzas. Ejercicios grandes 6-12, pequeños 10-20. "RIR" son las repeticiones que te quedaban: apunta a 1-2. Acercarse al fallo estimula más, sin necesidad de llegar siempre.</p></details>
-  <details><summary>Descansos</summary><p>Descansar más de 60 s parece ayudar un poco, sobre todo porque rindes más en la serie siguiente. Por eso 2-2,5 min en los grandes y 75-90 s en los pequeños.</p></details>
-  <details><summary>Elección de ejercicios</summary><p>Básicos con barra, mancuerna y prensa para cargar; poleas y máquinas para aislar. Priorizo los que trabajan el músculo estirado: tríceps sobre la cabeza, curl femoral sentado, gemelo de pie y curl inclinado.</p></details>
-  <details><summary>Descarga</summary><p>Cada 6 semanas aprox. la app te ofrece una semana con menos series. Se basa sobre todo en la opinión de entrenadores expertos, no en ensayos sólidos.</p></details>
-  <details><summary>Progresión</summary><p>Primero subes repeticiones dentro del rango y, al llegar arriba en todas las series, subes peso.</p></details>
-  <details><summary>Hombro y escápulas</summary><p>En los ejercicios que cargan el hombro, la app pide dos sesiones seguidas al tope antes de subir. Hay trabajo de escápulas 2-3 veces por semana. Haz 2 series ligeras antes del primer press. Esto no sustituye a un fisio: si hay dolor, para.</p></details></div>`;
-}
-function sesion(){
-  const a=S.activa;
-  return `<h1>${DIAS[a.dia][0]}</h1><div class="card"><h2>Calentamiento</h2>${a.dia.startsWith('pierna')?'<p>10 sentadillas sin peso<br>10 puentes de glúteo</p>':a.dia.startsWith('full')?'<p>10 sentadillas sin peso<br>'+HOMBRO[S.perfil.modo]+'</p>':'<p>'+HOMBRO[S.perfil.modo]+'</p>'}<p class="mu">Antes de cada primer ejercicio pesado: 8 reps con la mitad del peso y 4 con tres cuartos. No cuentan ni se apuntan.</p></div>
-  ${a.ejercicios.map((h,i)=>{const e=ex(h.ex), u=historial(h.ex).pop();
-  return `<div class="card"><h2>${e.nombre}</h2><p class="mu">${e.mus} · ${h.plan} × ${h.min}-${h.max} · descanso ${h.desc} s</p>
-  <p class="mu">${u?`Última vez (${fmtF(u.fecha)}): ${u.sets.map(s=>(e.inc?(+s.kg)+' kg × ':'')+(+s.reps)).join(' · ')}`:'Sin registros todavía'}</p>
-  <div class="tip">${h.prop.kg?`<b>Hoy: ${h.prop.kg} kg × ${h.prop.reps}</b><br>`:`<b>Hoy: ${h.prop.reps} repeticiones</b><br>`}<span class="mu">${h.prop.por}</span></div>
-  <div class="set"><span></span><span class="hd">${e.inc?(e.nombre.includes('mancuerna')?'kg/mano':/barra|multipower/.test(e.nombre)?'kg total':'kg'):'lastre kg'}</span><span class="hd">reps</span><span class="hd">RIR</span><span></span></div>
-  ${h.sets.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span class="mu">${j+1}</span>
-   <input inputmode="decimal" value="${esc(s.kg)}" data-s="${i},${j},kg"><input inputmode="numeric" value="${esc(s.reps)}" data-s="${i},${j},reps">
-   <select data-s="${i},${j},rir">${[0,1,2,3,4].map(r=>`<option ${s.rir===r?'selected':''}>${r}</option>`).join('')}</select><button data-ok="${i},${j}" aria-label="Serie hecha">✓</button></div>${s.ok&&s.record?'<p class="mu">🏆 ¡Récord personal en esta serie!</p>':''}`).join('')}
-  <button class="${h.dolor?'on':''}" data-dolor="${i}">${h.dolor?'⚠️ Marcado: me ha molestado':'Me ha molestado'}</button>
-  <details><summary>Técnica y cambiar ejercicio</summary><p>${e.tec}</p><label>Cambiar por un equivalente</label><select data-swap="${i}">${opciones(e.pat).map(o=>`<option value="${o.id}" ${o.id===e.id?'selected':''}>${o.nombre}</option>`).join('')}</select></details></div>`}).join('')}
-  <div class="card"><p class="mu">¿Vas justo de tiempo?</p><button data-act="corto">Dejar 2 series en lo que falta</button></div>
-  <button class="pri" data-act="fin">Terminar entreno</button>`;
-}
-function render(){
-  $('#app').innerHTML=V[tab]();
-  const ICO={inicio:'M3 11l9-8 9 8M5 10v10h14V10',entrenar:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',rangos:'M5 20v-6M12 20V4M19 20v-10',biblioteca:'M4 5a2 2 0 012-2h13v18H6a2 2 0 01-2-2zM4 18h15',perfil:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'};
-  $('#nav').innerHTML=Object.keys(ICO).map(k=>`<button class="${tab===k?'on':''}" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
-}
+// ----- Eventos -----
+function mueve(l,i,dir){const j=i+(dir==='up'?-1:1);if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]]}
+const dia=()=>S.rutina.dias.find(x=>x.id===editDia);
+const ACT={
+  exp:exportar,
+  descarga(){S.descarga=Date.now();save();render()},
+  findescarga(){S.descarga=null;save();render()},
+  pausar(){parar();S.activa.pausa=Date.now();save();render()},
+  reanudar(){S.activa.pausaTotal+=Date.now()-S.activa.pausa;S.activa.pausa=null;save();render();despierto()},
+  fin:terminar,
+  descartar(){descartar('¿Descartar este entreno? Se perderá lo marcado.')},
+  masserie(){const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min,rir:h.rir};if(h.sets.length>=10)return;h.sets.push({kg:u.kg,reps:u.reps,rir:u.rir,ok:false});save();render()},
+  menosserie(){const h=actual(),u=h.sets[h.sets.length-1];if(!u||(u.ok&&!confirm('Esa serie está marcada. ¿Borrarla?')))return;h.sets.pop();save();render()},
+  descansar(){descansar(actual().desc)},
+  quitarej(){const h=actual();if(h.sets.some(s=>s.ok)&&!confirm('Perderás sus series marcadas. ¿Quitar?'))return;S.activa.ejercicios.splice(S.activa.actual,1);S.activa.actual=Math.max(0,S.activa.actual-1);save();render()},
+  nuevodia(){if(S.rutina.dias.length>=7)return aviso('Máximo 7 días.');const d={id:uid(),clave:null,nombre:'Día nuevo',partes:'',ejercicios:[]};S.rutina.dias.push(d);editDia=d.id;save();ir('editor')},
+  guardaplantilla(){const n=prompt('Nombre de la plantilla','Mi rutina');if(!n)return;S.plantillas.push({id:uid(),nombre:limpiaTexto(n,'Plantilla'),dias:structuredClone(S.rutina.dias)});save();render()},
+  generar(){if(!confirm('Se sustituirá tu rutina actual (tu historial no cambia). ¿Continuar?'))return;S.rutina=generaRutina(S.perfil.dias,S.perfil.modo,S.perfil.min);S.idx=0;save();render();aviso('Rutina creada.')},
+  repetir(){const s=S.hist.find(x=>x.id===verSesion);empezar(s.nombre,s.diaId,s.ejercicios.map(x=>huecoNuevo(x.ex,null,Math.min(10,x.plan||x.sets.length))))},
+  borrarsesion(){if(!confirm('¿Borrar este entreno del historial?'))return;S.hist=S.hist.filter(x=>x.id!==verSesion);save();ir('historial')},
+  medir(){
+    const o={id:uid(),fecha:Date.now()};
+    for(const k of ['peso','cintura','pecho','brazo','muslo','cadera']){const t=$('#m_'+k).value;if(t==='')continue;const n=numero(t);if(n===null||n<10||n>300)return aviso('Revisa el valor de '+k+'.');o[k]=n}
+    if(Object.keys(o).length<3)return aviso('Escribe al menos una medida.');
+    S.cuerpo.push(o);if(o.peso)S.perfil.peso=o.peso;save();render();aviso('Guardado.');
+  }
+};
 document.addEventListener('click',ev=>{
-  const b=ev.target.closest('button'); if(!b)return; const d=b.dataset;
-  if(d.go){tab=d.go;render();window.scrollTo(0,0)}
-  else if(d.start)empezar(d.start);
-  else if(d.ok)marcar(...d.ok.split(',').map(Number));
+  const b=ev.target.closest('button');if(!b)return;const d=b.dataset, par=s=>s.split(',');
+  if(d.go){if(d.go==='cuerpo')cargarFotos().then(()=>ir('cuerpo'));else ir(d.go)}
+  else if(d.start)empezarDia(d.start);
+  else if(d.corto)empezarDia(d.corto,40);
+  else if(d.ok)marcar(...par(d.ok).map(Number));
+  else if(d.ir!==undefined){S.activa.actual=+d.ir;save();render();window.scrollTo(0,0)}
   else if(d.dolor){const h=S.activa.ejercicios[+d.dolor];h.dolor=!h.dolor;save();render()}
-  else if(d.act==='fin')terminar();
-  else if(d.act==='corto'){S.activa.ejercicios.forEach(h=>{const hechas=h.sets.filter(s=>s.ok).length;h.sets.length=Math.min(h.sets.length,Math.max(2,hechas));h.plan=h.sets.length});save();render()}
-  else if(d.act==='exp')exportar();
-  else if(d.act==='descarga'){S.descarga=Date.now();save();render()}
+  else if(d.editar){editDia=d.editar;ir('editor')}
+  else if(d.ses){verSesion=d.ses;ir('detalle')}
+  else if(d.mes){mesVer+=+d.mes;render()}
+  else if(d.dia){const [a,i]=par(d.dia);if(a==='del'){if(S.rutina.dias.length<2)return aviso('La rutina necesita al menos un día.');if(!confirm('¿Borrar este día?'))return;S.rutina.dias.splice(+i,1);S.idx=0}else mueve(S.rutina.dias,+i,a);save();render()}
+  else if(d.ej){const [a,i]=par(d.ej);if(a==='del')dia().ejercicios.splice(+i,1);else mueve(dia().ejercicios,+i,a);save();render()}
+  else if(d.plant){const [a,id]=par(d.plant),t=S.plantillas.find(x=>x.id===id);if(a==='del'){if(!confirm('¿Borrar la plantilla?'))return;S.plantillas=S.plantillas.filter(x=>x!==t)}else{if(!confirm('¿Sustituir tu rutina por esta plantilla?'))return;S.rutina={dias:structuredClone(t.dias)};S.idx=0}save();render()}
+  else if(d.borraserie){const [i,j]=par(d.borraserie).map(Number),s=S.hist.find(x=>x.id===verSesion);if(!confirm('¿Borrar esta serie?'))return;s.ejercicios[i].sets.splice(j,1);s.ejercicios=s.ejercicios.filter(x=>x.sets.length);if(!s.ejercicios.length)S.hist=S.hist.filter(x=>x!==s);save();render()}
+  else if(d.borramedida){if(!confirm('¿Borrar este registro?'))return;S.cuerpo=S.cuerpo.filter(c=>c.id!==d.borramedida);save();render()}
+  else if(d.borrafoto){if(!confirm('¿Borrar la foto?'))return;Almacen.borraFoto(d.borrafoto).then(cargarFotos).then(render)}
+  else if(d.act)ACT[d.act]();
 });
 document.addEventListener('input',ev=>{
-  const d=ev.target.dataset; if(d.s){const [i,j,k]=d.s.split(',');S.activa.ejercicios[i].sets[j][k]=k==='rir'?+ev.target.value:ev.target.value;save()}
+  const t=ev.target;
+  if(t.id==='busca'){busca=t.value;$('#resultados').innerHTML=listaBiblio();return}
+  if(t.dataset.s){const [i,j,k]=t.dataset.s.split(','),s=S.activa.ejercicios[i].sets[j];s[k]=k==='rir'?+t.value:t.value;
+    // Corregir una serie ya marcada: si queda inválida, se desmarca
+    if(s.ok&&validaSerie(s,ejercicio(S.activa.ejercicios[i].ex)).error){s.ok=false;t.closest('.set').classList.remove('done')}
+    save()}
 });
 document.addEventListener('change',ev=>{
-  const t=ev.target;
-  if(t.id==='verEx'){verEx=t.value;return render()}
+  const t=ev.target, d=t.dataset;
   if(t.id==='imp'&&t.files[0])return importar(t.files[0]);
-  if(t.dataset.swap!==undefined)return cambiar(+t.dataset.swap,t.value);
-  const k=t.dataset.p; if(!k)return;
-  if(k==='modo')S.perfil.modo=t.value;else{const n=num(t.value);if(n)S.perfil[k]=n}
-  if(k==='dias')S.idx=0; save();render();
+  if(t.id==='foto'&&t.files[0])return nuevaFoto(t.files[0]);
+  if(t.id==='filtro'){filtro=t.value;return render()}
+  if(t.id==='verEx'){verEx=t.value;return render()}
+  if(t.id==='verMus'){verMus=t.value;return render()}
+  if(t.id==='anadir'&&t.value){dia().ejercicios.push(huecoNuevo(t.value));save();return render()}
+  if(t.id==='anadirSesion'&&t.value){S.activa.ejercicios.push(nuevoEj(huecoNuevo(t.value)));S.activa.actual=S.activa.ejercicios.length-1;save();render();return window.scrollTo(0,0)}
+  if(d.swap!==undefined){
+    const h=S.activa.ejercicios[+d.swap];
+    if(h.sets.some(s=>s.ok)&&!confirm('Las series marcadas de este ejercicio se perderán. ¿Cambiar?'))return render();
+    const n=huecoNuevo(t.value);S.activa.ejercicios[+d.swap]=nuevoEj({...n,series:h.series,desc:h.desc});save();return render();
+  }
+  if(d.sust){const h=dia().ejercicios.find(x=>x.uid===d.sust);h.ex=t.value;save();return render()}
+  if(d.h){const [id,k]=d.h.split(','),l=dia().ejercicios,i=l.findIndex(x=>x.uid===id),nuevo=limpiaHueco({...l[i],[k]:t.value});
+    if(numero(t.value)===null||nuevo[k]!==numero(t.value))aviso('Valor fuera de rango.');l[i]=nuevo;save();return render()}
+  if(d.d){dia()[d.d]=limpiaTexto(t.value,d.d==='nombre'?'Día':'');return save()}
+  if(d.r){const [i,j,k]=d.r.split(','),s=S.hist.find(x=>x.id===verSesion),x=s.ejercicios[i],r=validaSerie({...x.sets[j],[k]:t.value},ejercicio(x.ex));
+    if(r.error){aviso(r.error);return render()}x.sets[j]=r.serie;save();return aviso('Corregido.')}
+  if(d.p){
+    if(d.p==='modo')S.perfil.modo=t.value;
+    else{const n=numero(t.value),[a,b]={peso:[30,300],altura:[100,250],dias:[3,6],min:[20,180]}[d.p];if(n===null||n<a||n>b){aviso('Valor fuera de rango.');return render()}S.perfil[d.p]=n}
+    save();render();if(['dias','min','modo'].includes(d.p))aviso('Para aplicarlo a la rutina: Editar rutina → Generar de nuevo.');
+  }
 });
-render();
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
+$('#plus').onclick=()=>{S.activa.descansoFin+=30000;save();tic()};
+$('#skip').onclick=()=>{parar();save()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.activa){despierto();if(S.activa.descansoFin)seguirReloj()}});
+window.addEventListener('error',e=>{console.error(e.message);if(S)aviso('Algo ha fallado. Tus datos guardados siguen ahí; si se repite, avisa.')});
+window.addEventListener('unhandledrejection',e=>console.error(e.reason));
+
+(async()=>{
+  try{S=await Almacen.cargar()}
+  catch(e){console.error(e);$('#app').innerHTML='<h1>Hierro</h1><div class="card warn"><p>No se han podido leer tus datos. No se ha borrado nada. Haz una captura y avisa.</p></div>';return}
+  if(S.perdidos){aviso(`${S.perdidos} datos no válidos se han apartado. La versión anterior sigue intacta.`)}
+  delete S.perdidos;save();
+  render();
+  if(S.activa?.descansoFin)seguirReloj();
+  if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+  if('serviceWorker' in navigator){
+    const habia=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(habia)$('#nueva').style.display='block'});
+    navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
+  }
+})();
