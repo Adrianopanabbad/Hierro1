@@ -36,9 +36,9 @@ with sync_playwright() as p:
     g.click('nav [data-go=entrenar]'); g.click('[data-go=rutina]'); g.click('[data-act=guardaplantilla]')
     check('plantilla guardada',ev('S.plantillas.length')==1)
     # 2 iniciar desde la rutina
-    g.click('nav [data-go=entrenar]'); g.locator('summary',has_text='Día 6').click(); g.click(f'details [data-start="{d["id"]}"]')
+    g.click('nav [data-go=entrenar]'); g.locator('summary',has_text='Tu semana').click(); g.locator('summary',has_text='Día 6').click(); g.click(f'details [data-start="{d["id"]}"]')
     check('2 iniciar entreno desde la rutina',ev('S.activa.nombre')=='Mi día' and ev('S.activa.ejercicios.length')==3)
-    check('propone con datos reales','20 kg' in g.inner_text('.consejo summary') and 'Última (' in g.inner_text('#app'))
+    check('propone con datos reales','20 kg' in g.inner_text('.evalua') and 'Última vez (' in g.inner_text('#app'))
     # 3 y 4 registrar y descanso
     g.fill('[data-s="0,0,reps"]','0'); g.click('[data-ok="0,0"]')
     check('rechaza datos no válidos',ev('S.activa.ejercicios[0].sets[0].ok')==False)
@@ -61,9 +61,9 @@ with sync_playwright() as p:
     g.click('nav [data-go=entrenar]'); g.click('[data-act=pausar]'); g.click('[data-act=reanudar]')
     g.wait_for_timeout(700); g.click('[data-ok="0,1"]'); g.click('[data-ir="1"] >> nth=0'); g.fill('[data-s="1,0,kg"]','25'); g.wait_for_timeout(700); g.click('[data-ok="1,0"]')
     # sustituir a mitad de sesión
-    g.click('[data-ir="2"] >> nth=0'); g.click('summary:has-text("Técnica")'); g.select_option('[data-swap="2"]','remo_t'); g.fill('[data-s="2,0,kg"]','30'); g.wait_for_timeout(700); g.click('[data-ok="2,0"]')
+    g.click('[data-ir="2"] >> nth=0'); g.click('[data-act=menu]'); g.select_option('[data-swap="2"]','remo_t'); g.fill('[data-s="2,0,kg"]','30'); g.wait_for_timeout(700); g.click('[data-ok="2,0"]')
     # 6 finalizar
-    g.click('summary:has-text("Técnica")'); g.click('[data-act=fin] >> nth=0')
+    g.click('[data-act=menu]'); g.click('[data-act=fin] >> nth=0')
     check('resumen al terminar','Entreno hecho' in g.inner_text('#app'))
     check('6 finaliza y guarda',ev('S.hist.length')==2 and ev('S.activa')==None)
     g.click('[data-go=inicio]'); g.click('[data-go=historial]'); g.click('[data-ses] >> nth=0')
@@ -86,7 +86,7 @@ with sync_playwright() as p:
     g.click('[data-go=rutina]'); g.click('[data-plant^="usar"]'); check('usar plantilla',ev('S.rutina.dias.at(-1).ejercicios.length')==3)
     # repetir entreno anterior
     g.click('nav [data-go=inicio]'); g.click('[data-go=historial]'); g.click('[data-ses] >> nth=0'); g.click('[data-act=repetir]')
-    check('repetir entreno',ev('S.activa.ejercicios.map(x=>x.ex).join()')=='press_inc,curl_z,remo_t'); g.click('summary:has-text("Técnica")'); g.click('[data-act=descartar]')
+    check('repetir entreno',ev('S.activa.ejercicios.map(x=>x.ex).join()')=='press_inc,curl_z,remo_t'); g.click('[data-act=menu]'); g.click('[data-act=descartar]')
     # cuerpo y fotos
     g.click('nav [data-go=perfil]'); g.click('[data-go=cuerpo]'); g.fill('#m_peso','81,5'); g.fill('#m_brazo','37'); g.click('[data-act=medir]')
     g.set_input_files('#foto',os.path.join(RAIZ,'icon.png')); g.wait_for_selector('.fotos img')

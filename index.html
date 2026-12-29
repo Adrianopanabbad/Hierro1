@@ -64,26 +64,9 @@ table{width:100%;text-align:left}
 #aviso,#nueva{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:9;display:none;background:#f5f6f7;color:#111;border-radius:16px;padding:14px;font-weight:600}
 #nueva{top:auto;bottom:calc(env(safe-area-inset-bottom) + 90px)}#nueva button{background:#111;color:#fff;min-height:44px}
 .icono{width:48px!important;font-size:26px;padding:0}
-.cab div{flex:1;line-height:1.25}
-.tramos{display:flex;gap:6px;margin:12px 0 16px;overflow-x:auto}.tramos button{flex:1;min-width:38px;min-height:44px;margin:0;padding:0}.tramos .hecho{background:var(--ac);color:#111}.tramos .on{box-shadow:inset 0 0 0 2px var(--tx)}
-.nombre{font-size:26px;line-height:1.15}
-details.mini summary{min-height:44px}
-.serie{display:grid;grid-template-columns:24px 1fr auto 70px;gap:10px;align-items:center;text-align:left;min-height:48px;margin-top:6px;font-weight:500}.serie span{color:var(--mu);font-size:14px}.serie.ok span:last-child{color:var(--ac);text-align:right}.serie.on{box-shadow:inset 0 0 0 2px var(--ac)}
-.editor{margin-top:12px}.paso{display:block}
-.rir{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.rir button{margin-top:6px;padding:0;min-height:46px}
-.dock{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:5}.dock button{margin:0;min-height:68px;font-size:20px}
-body.sesion nav{display:none}
-body.sesion{padding-bottom:calc(env(safe-area-inset-bottom) + 190px)}
-body.sesion #rest{position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:4;left:auto;right:auto;bottom:auto;margin:0 0 14px;padding:8px 12px;min-height:56px;box-shadow:0 8px 22px #000a}
-body.sesion #rest b{font-size:30px}
-.pares{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pasoFila{display:grid;grid-template-columns:46px 1fr 46px;gap:6px}
-.pasoFila button{margin:0;font-size:26px;min-height:52px;padding:0}.pasoFila input{font-size:24px;min-height:52px}
-.paso{margin:0}.paso .hd{margin-bottom:4px}
-body.sesion #nueva{display:none!important}
 .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.cifras b{display:block;font-size:34px}.cifras span{color:var(--mu);font-size:13px}
 /* Fase 3: identidad HIERRO */
 textarea{font:inherit;font-size:14px;width:100%;background:#0c0d10;color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;resize:vertical}
-.evalua{margin:12px 0;padding:12px 14px;border-radius:16px;background:#1a1d22;border-left:4px solid var(--mu)}.evalua b{display:block;font-size:18px;font-family:var(--hi);font-stretch:condensed}.evalua span{display:block;color:var(--mu);font-size:14px;margin-top:2px}.evalua.subir{border-color:var(--ac)}.evalua.subir b{color:var(--ac)}.evalua.bajar{border-color:var(--bad)}.evalua.bajar b{color:var(--bad)}
 :root{--hi:"Avenir Next Condensed","Arial Narrow",-apple-system,system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
 h1,h2,.cifras b,#rest b,.cab h1{font-family:var(--hi);font-stretch:condensed;letter-spacing:.2px}
 h1{font-size:40px;font-weight:700;letter-spacing:.2px;margin:2px 0 16px}
@@ -95,22 +78,63 @@ h2{font-weight:700;letter-spacing:.2px}
 button{transition:transform .14s var(--ease),background-color .2s,box-shadow .2s,color .2s}
 button.pri{letter-spacing:.3px}
 .cifras b{font-size:40px;line-height:1}
-.serie{border-radius:16px;background:#1a1d22;border:1px solid transparent}
-.serie.ok{background:#171c09;border-color:#d4ff3f40}
-.serie.ok span:last-child{font-weight:700}
-.set.done button,.serie.ok{transition:transform .2s var(--ease)}
 nav{background:#111316e8;border-color:#262a31}
 nav button.on{background:#d4ff3f14}
 .ico{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:4px}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Entrenar: un solo verde (la acción principal), dos niveles (título y dato) y aire */
+body.entrenar{background:var(--bg)}
+body.entrenar button.on,body.entrenar nav button.on{color:var(--tx);box-shadow:inset 0 0 0 2px var(--tx)}
+body.entrenar nav button.on{box-shadow:none;background:var(--soft)}
+body.entrenar details summary{color:var(--tx);min-height:44px;padding-top:10px}
+body.entrenar input:focus,body.entrenar select:focus,body.entrenar :focus-visible{outline-color:var(--tx)}
+.hoy h2{font-size:34px;margin:4px 0}.hoy .pri{margin-top:24px}
+button.enlace{background:none;box-shadow:none;color:var(--mu);font-weight:600;font-size:15px;min-height:44px;margin-top:8px;text-decoration:underline;text-underline-offset:4px}
+.plegado{margin-top:16px;background:#131519;border:1px solid var(--line);border-radius:18px;padding:0 16px}
+.plegado[open]{padding-bottom:16px}.plegado.dentro{background:none;border:0;padding:0;margin-top:8px}
+.secundario{margin-top:24px}.secundario summary{font-size:15px}
+.grupo{color:var(--mu);font-size:14px;margin:16px 0 0}.linea{display:flex;justify-content:space-between;gap:12px;margin:8px 0;font-size:15px}.linea span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}.linea .mu{white-space:nowrap}
+body.sesion{padding:0;overflow:hidden}
+body.sesion nav{display:none}
+body.sesion #app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:calc(env(safe-area-inset-top) + 12px) 0 0}
+body.sesion #app>*{flex:none;margin-left:calc(env(safe-area-inset-left) + 16px);margin-right:calc(env(safe-area-inset-right) + 16px)}
+.cab{display:flex;gap:8px;align-items:center}.cab div{flex:1;min-width:0;line-height:1.25}.cab button{width:auto;margin:0;min-height:48px}.icono{width:48px!important;font-size:26px;padding:0}
+body.sesion #rest{position:static;margin-top:12px;padding:4px 4px 4px 16px;min-height:0;gap:12px;background:var(--soft);color:var(--tx);border-radius:14px;box-shadow:none}
+#rest{background:var(--soft);color:var(--tx);border:1px solid var(--line)}
+#rest b,body.sesion #rest b{flex:none;font-size:24px}#ejDesc{flex:1;min-width:0;color:var(--mu);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rest button{min-height:44px;background:var(--line)}
+.tramos{display:flex;gap:8px;overflow-x:auto;position:relative;padding:2px 0;margin-top:16px;scrollbar-width:none}.tramos::-webkit-scrollbar{display:none}
+.tramos button{flex:none;width:auto;min-height:44px;margin:0;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap;border-radius:99px;color:var(--mu)}
+.tramos button.hecho{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+body.entrenar .tramos button.on{background:var(--tx);color:#0a0b0d;font-weight:800;box-shadow:none}
+body.sesion #app>.cuerpo{flex:1;min-height:0;overflow-y:auto;position:relative;margin-left:0;margin-right:0;padding:24px calc(env(safe-area-inset-right) + 16px) 24px calc(env(safe-area-inset-left) + 16px);overscroll-behavior:contain}
+.titulo p{margin:4px 0}.nombre{font-size:32px;line-height:1.1;margin:4px 0 8px}.dato{font-size:18px;font-weight:700}
+.series{margin-top:24px}.series>*{margin:0 0 16px}
+.serie{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;text-align:left;min-height:52px;font-weight:500;background:#15171b;border:1px solid var(--line)}
+.serie span{color:var(--mu);font-size:14px}.serie b{font-size:18px}.serie:not(.ok) b{color:var(--mu)}
+.editor{padding:16px;margin:0 0 16px}.editor h3{margin:0 0 16px;font-size:20px;font-family:var(--hi)}
+.paso{margin:0 0 16px}.pasoFila{display:grid;grid-template-columns:72px 1fr 72px;gap:8px;margin-top:8px}
+.pasoFila button{margin:0;font-size:32px;min-height:64px;padding:0;background:#262a31}.pasoFila input{font-size:30px;min-height:64px;min-width:0}
+.rir{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}.rir button{margin:0;padding:0;min-height:52px;font-size:18px}
+.evalua{margin:0 0 16px;padding:16px;border-radius:18px;background:var(--soft)}.evalua b{display:block;font-size:22px;font-family:var(--hi);line-height:1.2}.evalua span{display:block;color:var(--mu);font-size:14px;margin-top:4px}.evalua.bajar b{color:var(--bad)}
+.titulo~.evalua{margin-top:24px}
+body.sesion #app>.dock{margin:0;padding:12px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);border-top:1px solid var(--line);background:var(--bg)}
+.dock button{margin:0;min-height:64px;font-size:20px}
+.velo{position:fixed;inset:0;margin:0!important;background:#000b;z-index:6}
+body.sesion #app>.hoja{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:7;max-height:80dvh;overflow-y:auto;background:#15171b;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px)}
+.hoja>button,.hoja>.fila{margin-top:12px}.hoja .fila button{margin:0}.hoja label{margin-top:16px}
+button.peligro{color:var(--bad)}
+body.sesion #nueva{display:none!important}
+body.sesion #aviso{top:auto;bottom:calc(env(safe-area-inset-bottom) + 96px)}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="aviso" role="status"></div>
 <div id="nueva">Hay una versión nueva.<button onclick="location.reload()">Actualizar ahora</button></div>
-<div id="rest"><b id="clock"></b><button id="menos">−15</button><button id="plus">+30</button><button id="skip">Saltar</button></div>
+<div id="rest"><b id="clock"></b><span id="ejDesc"></span><button id="skip">Saltar</button></div>
 <nav id="nav"></nav>
 <script src="datos.js"></script>
 <script src="logica.js"></script>

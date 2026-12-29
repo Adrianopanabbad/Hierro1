@@ -1,4 +1,4 @@
-# Comprueba en tamaño de iPhone los avisos de peso por serie (subir, mantener, bajar):  python3 tests/e2e_progresion.py
+# En tamaño de iPhone: tres ejercicios (subir, mantener, bajar), una sola recomendación y nada tapado:  python3 tests/e2e_progresion.py
 import http.server, threading, functools, os
 from playwright.sync_api import sync_playwright
 RAIZ=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,45 +15,51 @@ with sync_playwright() as p:
     g.on('dialog',lambda d:d.accept())
     g.goto(URL); g.wait_for_selector('nav button'); ev=g.evaluate
     ev("()=>{localStorage.clear()}"); g.reload(); g.wait_for_selector('nav button')
-    g.click('nav [data-go=entrenar]'); g.locator('details summary').first.click()
-    g.locator('details [data-start]').first.click()
-    i=ev("S.activa.ejercicios.findIndex(h=>ejercicio(h.ex).inc>0&&!ejercicio(h.ex).hombro)")
-    g.click(f'.tramos [data-ir="{i}"]')
-    h=ev(f"({{min:S.activa.ejercicios[{i}].min,max:S.activa.ejercicios[{i}].max,inc:ejercicio(S.activa.ejercicios[{i}].ex).inc}})")
-    while ev(f'S.activa.ejercicios[{i}].sets.length')<3: g.click(f'[data-act=masserie] >> nth=0'); g.wait_for_timeout(200)
-    mn,mx,inc=h['min'],h['max'],h['inc']; K=20
-    def serie(j,kg,reps,rir):
-        g.wait_for_timeout(700)
-        g.click(f'[data-sel="{j}"]')
-        g.fill(f'[data-s="{i},{j},kg"]',str(kg)); g.fill(f'[data-s="{i},{j},reps"]',str(reps)); g.click(f'[data-rir="{rir}"]')
-        g.click(f'[data-ok="{i},{j}"]')
-    def aviso(): return g.inner_text('.evalua').replace('\n',' | ') if g.locator('.evalua').count() else ''
-    def siguiente(): return float(ev(f"S.activa.ejercicios[{i}].sets.find(x=>!x.ok).kg"))
-    # Serie 1: tope del rango con 2 de sobra -> sube
-    serie(0,K,mx,2); t1=aviso(); p1=siguiente()
-    check(f'subir: "{t1}"', 'Sube a' in t1 and abs(p1-(K+inc))<0.01)
-    check(f'la serie siguiente sale con {K+inc} kg', abs(p1-(K+inc))<0.01)
-    g.screenshot(path='/tmp/p_subir.png')
-    # con el descanso activo, la barra no tapa los botones de serie ni el principal
-    r=g.locator('#rest').bounding_box(); f=g.locator('.fila').bounding_box(); d=g.locator('.dock').bounding_box()
-    check('descanso no tapa botones de serie', r and f and (r['y']+r['height']<=f['y'] or r['y']>=f['y']+f['height']))
-    check('descanso no tapa el botón principal', r and d and r['y']+r['height']<=d['y']+5 or (r and d and r['y']>=d['y']+d['height']))
-    # Serie 2 (con el peso que sale): dentro del rango con poca reserva -> mantiene
-    serie(1,K+inc,mn+1,2); t2=aviso(); p2=siguiente()
-    check(f'mantener: "{t2}"', 'Mantén' in t2 and abs(p2-(K+inc))<0.01)
-    g.screenshot(path='/tmp/p_mantener.png')
-    # Serie 3 por debajo del mínimo -> baja
-    serie(2,K+inc,mn-1,0); t3=aviso()
-    check(f'bajar: "{t3}"', 'Baja a' in t3)
-    g.screenshot(path='/tmp/p_bajar.png')
-    # Corrijo la serie 3 a un resultado de subir: el aviso y la siguiente serie se recalculan (ya no hay siguiente, así que se mira la corrección)
-    g.wait_for_timeout(700); g.click(f'[data-sel="2"]'); g.fill(f'[data-s="{i},2,reps"]',str(mx)); g.click(f'[data-rir="2"]'); g.click(f'[data-ok="{i},2"]')
-    t4=aviso()
-    check(f'corregir recalcula: "{t4}"', 'Sube a' in t4)
-    # Ejercicio completo: resumen de la próxima sesión (la última serie manda, y una bajada siempre cuenta)
-    g.wait_for_timeout(300); g.screenshot(path='/tmp/p_resumen.png')
-    check('al completar el ejercicio aparece la próxima sesión', 'Próxima sesión' in g.inner_text('.evalua >> nth=-1'))
-    check('y el aviso de la última serie sigue visible', g.locator('.evalua').count()==2)
-    check('la serie anterior no sigue pidiendo bajar tras corregir', 'Baja' not in t4)
+    g.click('nav [data-go=entrenar]')
+    check('antes de entrenar hay una sola acción principal', g.locator('#app button.pri').count()==1)
+    check('los ejercicios salen plegados', not g.locator('.linea').first.is_visible())
+    g.click('[data-start] >> nth=0')
+    tres=ev("S.activa.ejercicios.map((h,i)=>[i,ejercicio(h.ex)]).filter(([i,e])=>e.inc>0).slice(0,3).map(x=>x[0])")
+    check('hay tres ejercicios para probar',len(tres)==3)
+    def caja(sel): return g.locator(sel).first.bounding_box()
+    def nada_tapado(donde):
+        cu,dock,rest,cab=caja('.cuerpo'),caja('.dock'),caja('#rest') if g.is_visible('#rest') else None,caja('.cab')
+        bien=cu['y']+cu['height']<=dock['y']+0.5 and dock['y']+dock['height']<=844.5
+        if rest: bien=bien and rest['y']>=cab['y']+cab['height'] and rest['y']+rest['height']<=cu['y']+0.5
+        check(f'{donde}: el botón de abajo y el descanso no tapan nada',bien)
+    def serie(i,j,reps,rir,kg=None):
+        g.wait_for_timeout(650)
+        if kg is not None: g.fill(f'[data-s="{i},{j},kg"]',str(kg))
+        g.fill(f'[data-s="{i},{j},reps"]',str(reps)); g.click(f'[data-rir="{rir}"]'); g.click(f'[data-ok="{i},{j}"]')
+    def tarjeta():
+        n=g.locator('.evalua').count(); return n, g.inner_text('.evalua').replace('\n',' | ') if n==1 else ''
+    for nombre,i in zip(['subir','mantener','bajar'],tres):
+        g.click(f'.tramos [data-ir="{i}"]')
+        while ev(f'S.activa.ejercicios[{i}].sets.length')<3: g.click('[data-act=menu]'); g.click('[data-act=masserie]')
+        h=ev(f"({{min:S.activa.ejercicios[{i}].min,max:S.activa.ejercicios[{i}].max,inc:ejercicio(S.activa.ejercicios[{i}].ex).inc}})")
+        K=20; inc=h['inc']
+        reps,rir,texto,kg={'subir':(h['max'],3,'Sube a',K+inc),'mantener':(h['min']+1,2,'Mantén',K),'bajar':(h['min']-1,0,'Baja a',K-inc)}[nombre]
+        serie(i,0,reps,rir,K); n,t=tarjeta()
+        sig=float(ev(f"S.activa.ejercicios[{i}].sets[1].kg"))
+        check(f'{nombre}: una tarjeta, "{t}", serie 2 con {sig} kg', n==1 and texto in t and abs(sig-kg)<0.01)
+        fila,card,ed=caja('[data-sel="0"]'),caja('.evalua'),caja('.editor')
+        check(f'{nombre}: la recomendación va justo debajo de la serie guardada', 0<=card['y']-(fila['y']+fila['height'])<=20 and ed['y']>card['y'] and caja('.cuerpo')['y']<=fila['y'])
+        nada_tapado(nombre); g.screenshot(path=f'/tmp/p_{nombre}.png')
+        for j in (1,2):
+            serie(i,j,reps,rir)
+        n,t=tarjeta()
+        check(f'{nombre}: al terminar, solo la de la próxima sesión: "{t}"', n==1 and 'Próxima sesión' in t)
+        check(f'{nombre}: abajo solo "Siguiente ejercicio" o "Terminar"', g.locator('.dock button').count()==1 and g.locator('.dock button').inner_text() in ('Siguiente ejercicio','Terminar entreno'))
+        g.screenshot(path=f'/tmp/p_{nombre}_fin.png')
+    # corregir recalcula
+    i=tres[2]; g.click('[data-sel="2"]'); h=ev(f"S.activa.ejercicios[{i}].max"); serie(i,2,h,2)
+    check('corregir una serie recalcula', 'Baja a' not in g.inner_text('.evalua'))
+    # menú
+    g.click('[data-act=menu]'); g.screenshot(path='/tmp/p_menu.png')
+    check('el menú reúne + Serie, − Serie y Técnica', all(g.locator(x).count()==1 for x in ['.hoja [data-act=masserie]','.hoja [data-act=menosserie]','.hoja #tecnica']))
+    g.click('.velo',position={'x':20,'y':20}); check('el menú se cierra tocando fuera', g.locator('.hoja').count()==0)
+    pequenos=ev("[...document.querySelectorAll('button,summary')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<44).map(b=>b.textContent.trim())")
+    check(f'todos los botones miden 44 px o más {pequenos}', not pequenos)
+    check('sin desbordar a lo ancho', ev('document.documentElement.scrollWidth')<=390)
     print('errores de consola:',errores or 'ninguno')
     b.close()

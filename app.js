@@ -1,17 +1,24 @@
 // Estado y acciones
-const VERSION='3.4';
-let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
+const VERSION='4.0';
+let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], menu=false, reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
 function aviso(t){const b=$('#aviso');b.textContent=t;b.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>b.style.display='none',4500)}
-function ir(t){tab=t;render();window.scrollTo(0,0)}
+function ir(t){tab=t;menu=false;render();window.scrollTo(0,0)}
 function render(){
-  const rest=$('#rest');
+  const rest=$('#rest'), antes=$('.cuerpo'), clave=antes?.dataset.clave, y=antes?.scrollTop||0, x=$('.tramos')?.scrollLeft||0, hoja=$('.hoja')?.scrollTop||0;
   document.body.insertBefore(rest,$('#nav'));   // sacarla antes de repintar, para no perderla
   $('#app').innerHTML=V[tab]();
   const enSesion=tab==='entrenar'&&!!S.activa&&!S.activa.pausa;
   document.body.classList.toggle('sesion',enSesion);
-  if(enSesion)$('#app').prepend(rest);          // en la sesión, el descanso va arriba y no tapa los botones
+  document.body.classList.toggle('entrenar',tab==='entrenar');
+  if(enSesion){
+    $('#huecoDesc')?.replaceWith(rest);          // barra fina bajo la cabecera, en su propio sitio
+    const c=$('.cuerpo'), tira=$('.tramos'), act=tira?.querySelector('.on');
+    if(c&&c.dataset.clave===clave)c.scrollTop=y;
+    if(tira){tira.scrollLeft=x;if(act&&(act.offsetLeft<tira.scrollLeft||act.offsetLeft+act.offsetWidth>tira.scrollLeft+tira.clientWidth))tira.scrollLeft=act.offsetLeft-16}
+    if($('.hoja'))$('.hoja').scrollTop=hoja;
+  }
   const raiz={progreso:'inicio',historial:'inicio',detalle:'inicio',rutina:'entrenar',editor:'entrenar',criterios:'entrenar',cuerpo:'perfil',fin:'inicio'}[tab]||tab;
   const ICO={
   inicio:'<path class="f" d="M4 10.5 12 4l8 6.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M2.5 11.5 12 3.8l9.500 7.700M4.5 10.5V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8.500M9.5 21v-5a2.500 2.500 0 0 1 5 0v5"/>',
@@ -53,10 +60,13 @@ function marcar(i,j){
   Object.assign(s,r.serie,{ok:true});h.sel=null;
   if(!eraCorreccion){
     marcar.t=Date.now();
-    descansar(h.desc);if(s.record)aviso('Récord personal.');
+    S.activa.descansoEx=h.ex;descansar(h.desc);if(s.record)aviso('Récord personal.');
   }
   prefill(h);
   save();render();
+  // Deja a la vista la serie guardada, con su recomendación y la siguiente serie
+  const c=$('.cuerpo'), fila=c?.querySelector(`[data-sel="${j}"]`);
+  if(fila)c.scrollTop=fila.offsetTop-12;
 }
 marcar.t=0;
 // Objetivo del ejercicio en la sesión (rango y RIR)
@@ -75,6 +85,7 @@ function paso(clave,signo){
   save();render();
 }
 function terminar(){
+  if(menu){menu=false;render()}
   const a=S.activa, ejs=[];
   for(const h of a.ejercicios){
     const sets=h.sets.filter(s=>s.ok).map(s=>validaSerie(s,ejercicio(h.ex)).serie).filter(Boolean);
@@ -102,6 +113,7 @@ function seguirReloj(){clearInterval(reloj);reloj=setInterval(tic,250);$('#rest'
 function tic(){
   const r=Math.ceil(((S.activa?.descansoFin||0)-Date.now())/1000);
   if(r<=0){const sonar=r>-3;parar();if(sonar){pitido();aviso('Descanso terminado.')}return}
+  const ej=ejercicio(S.activa.descansoEx);$('#ejDesc').textContent=ej?nombreCorto(ej):'Descanso';
   $('#clock').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');
 }
 function parar(){clearInterval(reloj);$('#rest').style.display='none';if(S?.activa)S.activa.descansoFin=0}
@@ -140,7 +152,10 @@ async function nuevaFoto(file){
 function mueve(l,i,dir){const j=i+(dir==='up'?-1:1);if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]]}
 const dia=()=>S.rutina.dias.find(x=>x.id===editDia);
 const ACT={
-  luego(){const l=S.activa.ejercicios;l.push(...l.splice(S.activa.actual,1));l.forEach(x=>x.sel=null);save();render();window.scrollTo(0,0)},
+  menu(){menu=!menu;render()},
+  menos15(){S.activa.descansoFin-=15000;menu=false;save();tic();render()},
+  mas30(){S.activa.descansoFin+=30000;menu=false;save();tic();render()},
+  luego(){menu=false;const l=S.activa.ejercicios;l.push(...l.splice(S.activa.actual,1));l.forEach(x=>x.sel=null);save();render()},
   exp:exportar,
   codigo(){codigoSalida=codigoHoy(S.hist,S.activa,Date.now());render()},
   async copiar(){const t=$('#codigoOut');try{await navigator.clipboard.writeText(t.value);aviso('Código copiado.')}catch(e){t.select();aviso('Copia el código que está seleccionado.')}},
@@ -159,10 +174,10 @@ const ACT={
   reanudar(){S.activa.pausaTotal+=Date.now()-S.activa.pausa;S.activa.pausa=null;save();render();despierto()},
   fin:terminar,
   descartar(){descartar('¿Descartar este entreno? Se perderá lo marcado.')},
-  masserie(){const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min,rir:h.rir};if(h.sets.length>=10)return;h.sets.push({kg:u.kg,reps:u.reps,rir:u.rir,ok:false});h.sel=null;save();render()},
-  menosserie(){const h=actual(),u=h.sets[h.sets.length-1];if(!u||(u.ok&&!confirm('Esa serie está marcada. ¿Borrarla?')))return;h.sets.pop();h.sel=null;save();render()},
+  masserie(){menu=false;const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min,rir:h.rir};if(h.sets.length>=10)return render();h.sets.push({kg:u.kg,reps:u.reps,rir:u.rir,ok:false});h.sel=null;save();render()},
+  menosserie(){menu=false;const h=actual(),u=h.sets[h.sets.length-1];if(!u||(u.ok&&!confirm('Esa serie está marcada. ¿Borrarla?')))return render();h.sets.pop();h.sel=null;save();render()},
   descansar(){descansar(actual().desc)},
-  quitarej(){const h=actual();if(h.sets.some(s=>s.ok)&&!confirm('Perderás sus series marcadas. ¿Quitar?'))return;S.activa.ejercicios.splice(S.activa.actual,1);S.activa.actual=Math.max(0,S.activa.actual-1);save();render()},
+  quitarej(){menu=false;const h=actual();if(h.sets.some(s=>s.ok)&&!confirm('Perderás sus series marcadas. ¿Quitar?'))return render();S.activa.ejercicios.splice(S.activa.actual,1);S.activa.actual=Math.max(0,S.activa.actual-1);save();render()},
   nuevodia(){if(S.rutina.dias.length>=7)return aviso('Máximo 7 días.');const d={id:uid(),clave:null,nombre:'Día nuevo',partes:'',ejercicios:[]};S.rutina.dias.push(d);editDia=d.id;save();ir('editor')},
   guardaplantilla(){const n=prompt('Nombre de la plantilla','Mi rutina');if(!n)return;S.plantillas.push({id:uid(),nombre:limpiaTexto(n,'Plantilla'),dias:structuredClone(S.rutina.dias)});save();render()},
   generar(){if(!confirm('Se sustituirá tu rutina actual (tu historial no cambia). ¿Continuar?'))return;S.rutina=generaRutina(S.perfil.dias,S.perfil.modo,S.perfil.min);S.idx=0;save();render();aviso('Rutina creada.')},
@@ -176,7 +191,7 @@ const ACT={
   }
 };
 document.addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b)return;const d=b.dataset, par=s=>s.split(',');
+  const b=ev.target.closest('button,.velo');if(!b)return;const d=b.dataset, par=s=>s.split(',');
   if(d.go){if(d.go==='cuerpo')cargarFotos().then(()=>ir('cuerpo'));else ir(d.go)}
   else if(d.start)empezarDia(d.start);
   else if(d.corto)empezarDia(d.corto,40);
@@ -185,8 +200,8 @@ document.addEventListener('click',ev=>{
   else if(d.rir!==undefined){const h=actual(),j=h.sel!=null?h.sel:h.sets.findIndex(x=>!x.ok);h.sets[j].rir=+d.rir;save();render()}
   else if(d.sel!==undefined){actual().sel=+d.sel;save();render()}
   else if(d.desmarcar!==undefined){const h=actual(),x=h.sets[+d.desmarcar];x.ok=false;x.record=false;h.sel=null;save();render()}
-  else if(d.ir!==undefined){S.activa.actual=+d.ir;save();render();window.scrollTo(0,0)}
-  else if(d.dolor){const h=S.activa.ejercicios[+d.dolor];h.dolor=!h.dolor;save();render()}
+  else if(d.ir!==undefined){S.activa.actual=+d.ir;menu=false;save();render()}
+  else if(d.dolor){const h=S.activa.ejercicios[+d.dolor];h.dolor=!h.dolor;menu=false;prefill(h);save();render()}
   else if(d.editar){editDia=d.editar;ir('editor')}
   else if(d.ses){verSesion=d.ses;ir('detalle')}
   else if(d.mes){mesVer+=+d.mes;render()}
@@ -214,10 +229,11 @@ document.addEventListener('change',ev=>{
   if(t.id==='verEx'){verEx=t.value;return render()}
   if(t.id==='verMus'){verMus=t.value;return render()}
   if(t.id==='anadir'&&t.value){dia().ejercicios.push(huecoNuevo(t.value));save();return render()}
-  if(t.id==='anadirSesion'&&t.value){S.activa.ejercicios.push(nuevoEj(huecoNuevo(t.value)));S.activa.actual=S.activa.ejercicios.length-1;save();render();return window.scrollTo(0,0)}
+  if(t.id==='anadirSesion'&&t.value){S.activa.ejercicios.push(nuevoEj(huecoNuevo(t.value)));S.activa.actual=S.activa.ejercicios.length-1;menu=false;save();return render()}
   if(d.swap!==undefined){
     const h=S.activa.ejercicios[+d.swap];
     if(h.sets.some(s=>s.ok)&&!confirm('Las series marcadas de este ejercicio se perderán. ¿Cambiar?'))return render();
+    menu=false;
     const n=huecoNuevo(t.value);S.activa.ejercicios[+d.swap]=nuevoEj({...n,series:h.series,desc:h.desc});save();return render();
   }
   if(d.sust){const h=dia().ejercicios.find(x=>x.uid===d.sust);h.ex=t.value;save();return render()}
@@ -232,9 +248,7 @@ document.addEventListener('change',ev=>{
     save();render();if(['dias','min','modo'].includes(d.p))aviso('Para aplicarlo a la rutina: Editar rutina → Generar de nuevo.');
   }
 });
-$('#plus').onclick=()=>{S.activa.descansoFin+=30000;save();tic()};
 $('#skip').onclick=()=>{parar();save()};
-$('#menos').onclick=()=>{S.activa.descansoFin-=15000;save();tic()};
 document.addEventListener('focusin',ev=>{if(ev.target.matches('input[inputmode]'))setTimeout(()=>ev.target.select(),0)});
 setInterval(()=>{const t=$('#transcurrido');if(t&&S?.activa)t.textContent=transcurrido()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.activa){despierto();if(S.activa.descansoFin)seguirReloj()}});
