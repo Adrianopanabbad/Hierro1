@@ -191,7 +191,7 @@ function racha(hist,meta,ahora){
 }
 
 // ----- Rangos (escala propia: mejora sobre tu primer registro) -----
-const RANGOS=[['Hierro',0,'#7c8494'],['Bronce',5,'#c07d4c'],['Plata',12,'#cfd8e6'],['Oro',20,'#f4c34d'],['Platino',30,'#4fe0c2'],['Diamante',45,'#7aa5ff']];
+const RANGOS=[['Hierro',0,'#687083'],['Bronce',5,'#a4602f'],['Plata',12,'#8695ad'],['Oro',20,'#b98a0c'],['Platino',30,'#12967b'],['Diamante',45,'#3f6fd6']];
 const rangoDe=p=>[...RANGOS].reverse().find(r=>p>=r[1]-0.001)||RANGOS[0];
 function mejora(hist,id){
   const h=historial(hist,id);if(!h.length)return null;

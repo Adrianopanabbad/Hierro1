@@ -248,23 +248,23 @@ function consejoHtml(h,e,completo){
 const seriesHechas=()=>S.activa.ejercicios.reduce((t,h)=>t+h.sets.filter(s=>s.ok).length,0);
 function transcurrido(){const a=S.activa,t=Math.max(0,Math.floor(((a.pausa||Date.now())-a.inicio-a.pausaTotal)/60000));return t+' min'}
 function mapaCuerpo(col){
-  const c=m=>col[m]||'#2a2e36';
+  const c=m=>col[m]||'#d3d8df';
   const r=(m,x,y,w,h,rx=7)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c(m)}"><title>${m}</title></rect>`;
   const par=(m,x,y,w,h,rx)=>r(m,x,y,w,h,rx)+r(m,140-x-w,y,w,h,rx);
-  const base=`<circle cx="70" cy="22" r="15" fill="#3a404b"/><rect x="62" y="36" width="16" height="10" fill="#3a404b"/><rect x="47" y="46" width="46" height="100" rx="14" fill="#1f232a"/>`;
-  const manos=par('Antebrazo',15,120,13,36,6).replace(/#2a2e36/g,'#3a404b');
+  const base=`<circle cx="70" cy="22" r="15" fill="#b9c0ca"/><rect x="62" y="36" width="16" height="10" fill="#b9c0ca"/><rect x="47" y="46" width="46" height="100" rx="14" fill="#e8ebef"/>`;
+  const manos=par('Antebrazo',15,120,13,36,6).replace(/#d3d8df/g,'#b9c0ca');
   return `<svg viewBox="0 0 320 300" width="100%" role="img" aria-label="Mapa de músculos, delante y detrás">
-  <g transform="translate(5,0)">${base}${manos}${par('Hombro',28,47,22,24,11)}${par('Pecho',47,50,22,28,9)}${par('Bíceps',23,73,17,44,8)}${r('Abdomen',54,82,32,58,9)}${par('Cuádriceps',46,150,22,74,11)}${par('Gemelos',49,230,17,52,8)}<text x="70" y="298" text-anchor="middle" fill="#959ca8" font-size="11">Delante</text></g>
-  <g transform="translate(175,0)">${base}${manos}${par('Hombro',28,47,22,24,11)}${r('Espalda',47,50,46,78,12)}${par('Tríceps',23,73,17,44,8)}${par('Glúteos',47,132,22,30,11)}${par('Isquios',47,166,21,58,10)}${par('Gemelos',49,230,17,52,8)}<text x="70" y="298" text-anchor="middle" fill="#959ca8" font-size="11">Detrás</text></g></svg>`;
+  <g transform="translate(5,0)">${base}${manos}${par('Hombro',28,47,22,24,11)}${par('Pecho',47,50,22,28,9)}${par('Bíceps',23,73,17,44,8)}${r('Abdomen',54,82,32,58,9)}${par('Cuádriceps',46,150,22,74,11)}${par('Gemelos',49,230,17,52,8)}<text x="70" y="298" text-anchor="middle" fill="#59616d" font-size="11">Delante</text></g>
+  <g transform="translate(175,0)">${base}${manos}${par('Hombro',28,47,22,24,11)}${r('Espalda',47,50,46,78,12)}${par('Tríceps',23,73,17,44,8)}${par('Glúteos',47,132,22,30,11)}${par('Isquios',47,166,21,58,10)}${par('Gemelos',49,230,17,52,8)}<text x="70" y="298" text-anchor="middle" fill="#59616d" font-size="11">Detrás</text></g></svg>`;
 }
 
 function grafica(pts,uni){
   const W=320,H=170,v=pts.map(p=>p.v);let lo=Math.min(...v),hi=Math.max(...v);if(hi===lo){hi+=1;lo=Math.max(0,lo-1)}
   const x=i=>pts.length===1?W/2:44+i*(W-56)/(pts.length-1), y=n=>16+(hi-n)/(hi-lo)*(H-44), f=n=>Math.round(n*10)/10;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolución en ${uni}">
-  ${[hi,lo].map(n=>`<line x1="40" x2="${W-6}" y1="${y(n)}" y2="${y(n)}" stroke="#262a31"/><text x="0" y="${y(n)+4}" fill="#98a1a9" font-size="11">${f(n)}</text>`).join('')}
-  <polyline fill="none" stroke="#d4ff3f" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p.v)).join(' ')}"/>
-  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#d4ff3f"/>`).join('')}
-  <text x="40" y="${H-6}" fill="#98a1a9" font-size="11">${fmtF(pts[0].fecha)}</text>${pts.length>1?`<text x="${W-6}" y="${H-6}" text-anchor="end" fill="#98a1a9" font-size="11">${fmtF(pts[pts.length-1].fecha)}</text>`:''}</svg>`;
+  ${[hi,lo].map(n=>`<line x1="40" x2="${W-6}" y1="${y(n)}" y2="${y(n)}" stroke="#d9dee5"/><text x="0" y="${y(n)+4}" fill="#59616d" font-size="11">${f(n)}</text>`).join('')}
+  <polyline fill="none" stroke="#5b8200" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p.v)).join(' ')}"/>
+  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#5b8200"/>`).join('')}
+  <text x="40" y="${H-6}" fill="#59616d" font-size="11">${fmtF(pts[0].fecha)}</text>${pts.length>1?`<text x="${W-6}" y="${H-6}" text-anchor="end" fill="#59616d" font-size="11">${fmtF(pts[pts.length-1].fecha)}</text>`:''}</svg>`;
 }
 
