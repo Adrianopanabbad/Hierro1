@@ -237,7 +237,7 @@ function consejoInicial(h){
 function consejoHtml(h,e,completo){
   if(S.activa.descarga)return '';
   const o=objOf(h), hechas=h.sets.filter(x=>x.ok);
-  if(!completo){const r=evaluaSerie(e,o,hechas[hechas.length-1],h.dolor);return tarjeta(r.accion,textoAccion(r,e),r.motivo)}
+  if(!completo){const r=consejoSerie(e,o,hechas[hechas.length-1],h.dolor,historial(S.hist,h.ex));return tarjeta(r.accion,textoAccion(r,e),r.motivo)}
   // Mismo cálculo que usará la app al empezar la próxima sesión, incluido este entreno
   const sets=hechas.map(x=>validaSerie(x,e).serie).filter(Boolean);
   const p=propuesta(e,[...historial(S.hist,h.ex),{sets,dolor:h.dolor,fecha:Date.now()}],o);

@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='4.0';
+const VERSION='4.1';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], menu=false, reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -75,7 +75,7 @@ const objOf=h=>({series:h.series,min:h.min,max:h.max,rir:h.rir});
 function prefill(h){
   const e=ejercicio(h.ex), ult=h.sets.map((x,k)=>x.ok?k:-1).filter(k=>k>=0).pop();
   if(!e.inc||ult==null||S.activa.descarga)return;
-  const kg=evaluaSerie(e,objOf(h),h.sets[ult],h.dolor).kg;
+  const kg=consejoSerie(e,objOf(h),h.sets[ult],h.dolor,historial(S.hist,h.ex)).kg;
   h.sets.forEach(x=>{if(!x.ok)x.kg=kg});
 }
 function paso(clave,signo){

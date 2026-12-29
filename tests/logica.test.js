@@ -94,3 +94,14 @@ test('traspaso del entreno de hoy: solo suma lo que falta',()=>{
   assert.equal(L.codigoHoy([sesion('viejo',ayer)],null,ahora).length>'HIERRO-HOY1:'.length,true);
   assert.equal(L.leerCodigoHoy(L.codigoHoy([sesion('viejo',ayer)],null,ahora)).sesiones.length,0,'ayer no entra');
 });
+
+test('hombro serie a serie: no contradice la próxima sesión',()=>{
+  const E={inc:2,hombro:true},O={series:3,min:6,max:10,rir:2},S={kg:20,reps:10,rir:3};
+  const ant=(kg,rir)=>({sets:[1,2,3].map(()=>({kg,reps:10,rir}))});
+  assert.equal(L.consejoSerie(E,O,S,false,[]).accion,'mantener','sin sesión anterior');
+  assert.equal(L.consejoSerie(E,O,S,false,[ant(20,2)]).accion,'mantener','anterior sin 3 de margen');
+  assert.equal(L.consejoSerie(E,O,S,false,[ant(18,3)]).accion,'mantener','anterior con otro peso');
+  assert.deepEqual([L.consejoSerie(E,O,S,false,[ant(20,3)]).accion,L.consejoSerie(E,O,S,false,[ant(20,3)]).kg],['subir',22]);
+  assert.equal(L.consejoSerie(E,O,S,true,[ant(20,3)]).accion,'bajar','molestia');
+  assert.equal(L.consejoSerie({inc:2},O,S,false,[]).accion,'subir','sin hombro sube normal');
+});

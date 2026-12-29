@@ -19,7 +19,8 @@ with sync_playwright() as p:
     check('antes de entrenar hay una sola acción principal', g.locator('#app button.pri').count()==1)
     check('los ejercicios salen plegados', not g.locator('.linea').first.is_visible())
     g.click('[data-start] >> nth=0')
-    tres=ev("S.activa.ejercicios.map((h,i)=>[i,ejercicio(h.ex)]).filter(([i,e])=>e.inc>0).slice(0,3).map(x=>x[0])")
+    con=ev("S.activa.ejercicios.map((h,i)=>[i,ejercicio(h.ex)]).filter(([i,e])=>e.inc>0).map(x=>[x[0],!!x[1].hombro])")
+    libre=next(i for i,hombro in con if not hombro); tres=[libre]+[i for i,_ in con if i!=libre][:2]
     check('hay tres ejercicios para probar',len(tres)==3)
     def caja(sel): return g.locator(sel).first.bounding_box()
     def nada_tapado(donde):
@@ -38,7 +39,7 @@ with sync_playwright() as p:
         while ev(f'S.activa.ejercicios[{i}].sets.length')<3: g.click('[data-act=menu]'); g.click('[data-act=masserie]')
         h=ev(f"({{min:S.activa.ejercicios[{i}].min,max:S.activa.ejercicios[{i}].max,inc:ejercicio(S.activa.ejercicios[{i}].ex).inc}})")
         K=20; inc=h['inc']
-        reps,rir,texto,kg={'subir':(h['max'],3,'Sube a',K+inc),'mantener':(h['min']+1,2,'Mantén',K),'bajar':(h['min']-1,0,'Baja a',K-inc)}[nombre]
+        reps,rir,texto,kg={'subir':(h['max'],2,'Sube a',K+inc),'mantener':(h['min']+1,2,'Mantén',K),'bajar':(h['min']-1,0,'Baja a',K-inc)}[nombre]
         serie(i,0,reps,rir,K); n,t=tarjeta()
         sig=float(ev(f"S.activa.ejercicios[{i}].sets[1].kg"))
         check(f'{nombre}: una tarjeta, "{t}", serie 2 con {sig} kg', n==1 and texto in t and abs(sig-kg)<0.01)
@@ -51,6 +52,12 @@ with sync_playwright() as p:
         check(f'{nombre}: al terminar, solo la de la próxima sesión: "{t}"', n==1 and 'Próxima sesión' in t)
         check(f'{nombre}: abajo solo "Siguiente ejercicio" o "Terminar"', g.locator('.dock button').count()==1 and g.locator('.dock button').inner_text() in ('Siguiente ejercicio','Terminar entreno'))
         g.screenshot(path=f'/tmp/p_{nombre}_fin.png')
+    # hombro sin sesión anterior que lo respalde: ni la serie ni la próxima sesión piden subir
+    hom=next(i for i,hombro in con if hombro and i not in tres)
+    g.click(f'.tramos [data-ir="{hom}"]'); mx=ev(f"S.activa.ejercicios[{hom}].max"); serie(hom,0,mx,3,20); n,t=tarjeta()
+    sig=float(ev(f"S.activa.ejercicios[{hom}].sets[1].kg"))
+    check(f'hombro: mantiene, "{t}"', n==1 and 'Mantén 20' in t and sig==20)
+    g.click(f'.tramos [data-ir="{tres[2]}"]')
     # corregir recalcula
     i=tres[2]; g.click('[data-sel="2"]'); h=ev(f"S.activa.ejercicios[{i}].max"); serie(i,2,h,2)
     check('corregir una serie recalcula', 'Baja a' not in g.inner_text('.evalua'))

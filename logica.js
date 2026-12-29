@@ -55,6 +55,15 @@ function evaluaSerie(e,o,s,dolor){
   if(arriba)return {accion:'mantener',kg,motivo:`Llegaste al tope con solo ${rir} de margen: mantén el peso.`};
   return {accion:'mantener',kg,motivo:`Dentro del rango (${o.min}-${o.max}) con buen esfuerzo: mantén el peso y busca una repetición más.`};
 }
+// Hombro: solo se sube si la sesión anterior ya hizo todas sus series arriba con 3 de margen y ese mismo peso
+const hombroListo=(ant,o,kg)=>!!(ant&&ant.sets.length&&ant.sets.every(x=>+x.reps>=o.max&&+x.rir>=3&&+x.kg===kg));
+const ESPERA_HOMBRO='Carga el hombro: sube cuando dos sesiones seguidas lleguen arriba con 3 de margen.';
+// Lo que se enseña tras una serie: la regla de la serie más la prudencia de hombro, según el historial
+function consejoSerie(e,o,s,dolor,h){
+  const r=evaluaSerie(e,o,s,dolor);
+  if(r.accion==='subir'&&e.hombro&&!hombroListo(h[h.length-1],o,+s.kg))return {accion:'mantener',kg:+s.kg,motivo:ESPERA_HOMBRO};
+  return r;
+}
 // Decide el peso de la próxima sesión a partir de las series hechas (sin calentamiento).
 // Manda la última serie; si alguna serie pidió bajar, se baja.
 function evaluaEjercicio(e,o,sets,dolor){
@@ -84,10 +93,9 @@ function propuesta(e,h,o){
   const u=h[h.length-1];
   if(!u)return {accion:'inicio',kg:null,reps:o.min,por:e.inc?`Primera vez. Elige un peso con el que hagas ${o.min}-${o.max} repeticiones y te sobren 2-3.`:'Primera vez. Haz repeticiones limpias y deja 2 sin hacer.'};
   const r=evaluaEjercicio(e,o,u.sets,u.dolor);
-  // Hombro: subir solo si la sesión anterior también llegó arriba con 3 de margen, con el mismo peso
-  const p=h[h.length-2], kgU=+u.sets.at(-1).kg;
-  if(r.accion==='subir'&&e.hombro&&!(p&&p.sets.length&&p.sets.every(x=>+x.reps>=o.max&&+x.rir>=3&&+x.kg===kgU)))
-    return {accion:'mantener',kg:kgU,reps:o.max,motivo:'Carga el hombro: sube cuando dos sesiones seguidas lleguen arriba con 3 de margen.',por:'Carga el hombro: sube cuando dos sesiones seguidas lleguen arriba con 3 de margen. Próxima sesión: '+kgU+' kg × '+o.max+'.'};
+  const kgU=+u.sets.at(-1).kg;
+  if(r.accion==='subir'&&e.hombro&&!hombroListo(h[h.length-2],o,kgU))
+    return {accion:'mantener',kg:kgU,reps:o.max,motivo:ESPERA_HOMBRO,por:`${ESPERA_HOMBRO} Próxima sesión: ${kgU} kg × ${o.max}.`};
   if(r.accion==='subir'&&u.sets.length<o.series)return {accion:'mantener',kg:r.kg,reps:r.reps,motivo:`Faltaron series: completa las ${o.series} series para decidir si subes.`,por:`Faltaron series: completa las ${o.series} series para decidir si subes. Próxima sesión: ${r.kg} kg × ${r.reps}.`};
   if(r.accion==='mantener'&&estancado(h))return {accion:'revisar',kg:r.kg,reps:Math.min(o.max,r.reps),por:'Llevas 3 sesiones sin mejorar con este peso. Revisa sueño, comida, técnica y RIR; si sigue así, quita 1 serie o cambia de variante.'};
   return r;
@@ -232,7 +240,7 @@ function migrar(d){
   return {v:2,guardado:d.guardado||0,perfil:p,rutina,plantillas:(d.plantillas||[]).map(t=>({id:String(t.id||uid()).replace(/[^a-z0-9]/gi,''),nombre:limpiaTexto(t.nombre,'Plantilla'),dias:limpiaRutina(t).dias})),idx:numero(d.idx)||0,hist,activa,cuerpo,copia:d.copia||null,descarga:d.descarga||null,perdidos};
 }
 
-Object.assign(G,{ejercicio,uid,numero,validaSerie,lunes,sumaDias,diaKey,historial,marca,comparables,mejorSerie,tipoCarga,esRecord,mejorMarca,propuesta,evaluaSerie,evaluaEjercicio,estancado,redondea,efectivas,sumaMusculos,volumenRutina,resumen,avisos,huecoNuevo,opciones,minutos,ajustar,generaRutina,racha,RANGOS,rangoDe,mejora,vacio,migrar,limpiaHueco,limpiaTexto});
+Object.assign(G,{ejercicio,uid,numero,validaSerie,lunes,sumaDias,diaKey,historial,marca,comparables,mejorSerie,tipoCarga,esRecord,mejorMarca,propuesta,evaluaSerie,consejoSerie,evaluaEjercicio,estancado,redondea,efectivas,sumaMusculos,volumenRutina,resumen,avisos,huecoNuevo,opciones,minutos,ajustar,generaRutina,racha,RANGOS,rangoDe,mejora,vacio,migrar,limpiaHueco,limpiaTexto});
 // ----- Traspaso del entreno de hoy (sin servidor: se copia y se pega un código) -----
 const PREF_HOY='HIERRO-HOY1:';
 const b64=t=>{const bytes=new TextEncoder().encode(t);let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)};
