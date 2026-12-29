@@ -233,4 +233,33 @@ function migrar(d){
 }
 
 Object.assign(G,{ejercicio,uid,numero,validaSerie,lunes,sumaDias,diaKey,historial,marca,comparables,mejorSerie,tipoCarga,esRecord,mejorMarca,propuesta,evaluaSerie,evaluaEjercicio,estancado,redondea,efectivas,sumaMusculos,volumenRutina,resumen,avisos,huecoNuevo,opciones,minutos,ajustar,generaRutina,racha,RANGOS,rangoDe,mejora,vacio,migrar,limpiaHueco,limpiaTexto});
+// ----- Traspaso del entreno de hoy (sin servidor: se copia y se pega un código) -----
+const PREF_HOY='HIERRO-HOY1:';
+const b64=t=>{const bytes=new TextEncoder().encode(t);let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)};
+const unb64=t=>{const bin=atob(t);return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))};
+// Entrenos de hoy (terminados) y el entreno en curso si se empezó hoy
+function codigoHoy(hist,activa,ahora){
+  const hoy=diaKey(ahora);
+  const sesiones=hist.filter(x=>diaKey(x.fecha)===hoy);
+  const enCurso=activa&&activa.inicio&&diaKey(activa.inicio)===hoy?activa:null;
+  return PREF_HOY+b64(JSON.stringify({v:1,sesiones,activa:enCurso}));
+}
+function leerCodigoHoy(texto){
+  const t=String(texto||'').replace(/\s+/g,'');
+  if(!t.startsWith(PREF_HOY))throw new Error('no es un código de Hierro');
+  const d=JSON.parse(unb64(t.slice(PREF_HOY.length)));
+  if(!d||d.v!==1||!Array.isArray(d.sesiones))throw new Error('código no válido');
+  return d;
+}
+// Suma lo que falte. No toca lo que ya hay: si una sesión ya existe (mismo id), se omite.
+function fusionarHoy(S,paquete){
+  const ids=new Set(S.hist.map(x=>x.id));
+  const nuevas=paquete.sesiones.filter(x=>x&&!ids.has(String(x.id)));
+  const limpias=nuevas.length?migrar({perfil:S.perfil,rutina:S.rutina,swaps:S.swaps,v:2,hist:nuevas}).hist:[];
+  const act=paquete.activa&&!S.activa&&Array.isArray(paquete.activa.ejercicios)
+    &&paquete.activa.ejercicios.every(h=>ejercicio(h.ex)&&Array.isArray(h.sets))?paquete.activa:null;
+  const hist=[...S.hist,...limpias].sort((a,b)=>a.fecha-b.fecha);
+  return {hist,activa:act,añadidas:limpias.length,activaAñadida:!!act};
+}
+Object.assign(G,{codigoHoy,leerCodigoHoy,fusionarHoy});
 })(typeof module!=='undefined'?module.exports:window);

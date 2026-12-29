@@ -77,3 +77,20 @@ test('por serie: subir, mantener y bajar',()=>{
   assert.equal(eq({inc:0},O,{kg:0,reps:12,rir:3},false).accion,'mantener','peso corporal no sube kilos');
   assert.equal(eq({inc:2.5,hombro:true},O,{kg:10,reps:12,rir:2},false).accion,'mantener','hombro necesita 3 de margen');
 });
+
+test('traspaso del entreno de hoy: solo suma lo que falta',()=>{
+  const ahora=Date.now(), ayer=ahora-864e5;
+  const sesion=(id,fecha)=>({id,fecha,dia:'torso',nombre:'Torso',min:50,descarga:false,ejercicios:[{ex:'press_inc',plan:1,dolor:false,sets:[{kg:20,reps:10,rir:2}]}]});
+  const A=L.vacio(); A.hist=[sesion('hoy1',ahora)];
+  const B=L.vacio(); B.hist=[sesion('ayer1',ayer)];
+  const codigo=L.codigoHoy(A.hist,null,ahora);
+  assert.ok(codigo.startsWith('HIERRO-HOY1:'));
+  const r=L.fusionarHoy(B,L.leerCodigoHoy(codigo));
+  assert.equal(r.añadidas,1);
+  assert.deepEqual(r.hist.map(s=>s.id),['ayer1','hoy1'],'no borra lo que había');
+  const otra=L.fusionarHoy(r,L.leerCodigoHoy(codigo));
+  assert.equal(otra.añadidas,0,'si ya está, no duplica');
+  assert.throws(()=>L.leerCodigoHoy('hola'));
+  assert.equal(L.codigoHoy([sesion('viejo',ayer)],null,ahora).length>'HIERRO-HOY1:'.length,true);
+  assert.equal(L.leerCodigoHoy(L.codigoHoy([sesion('viejo',ayer)],null,ahora)).sesiones.length,0,'ayer no entra');
+});

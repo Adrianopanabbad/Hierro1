@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='3.2';
+const VERSION='3.3';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -107,6 +107,7 @@ function tic(){
 function parar(){clearInterval(reloj);$('#rest').style.display='none';if(S?.activa)S.activa.descansoFin=0}
 
 // ----- Copia de seguridad y fotos -----
+let codigoSalida='';
 async function exportar(){
   let f2=[];try{f2=await Almacen.fotos()}catch(e){}
   const f=new File([JSON.stringify({...S,fotos:f2})],'hierro-copia-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'});
@@ -141,6 +142,17 @@ const dia=()=>S.rutina.dias.find(x=>x.id===editDia);
 const ACT={
   luego(){const l=S.activa.ejercicios;l.push(...l.splice(S.activa.actual,1));l.forEach(x=>x.sel=null);save();render();window.scrollTo(0,0)},
   exp:exportar,
+  codigo(){codigoSalida=codigoHoy(S.hist,S.activa,Date.now());render()},
+  async copiar(){const t=$('#codigoOut');try{await navigator.clipboard.writeText(t.value);aviso('Código copiado.')}catch(e){t.select();aviso('Copia el código que está seleccionado.')}},
+  recibir(){
+    let p;try{p=leerCodigoHoy($('#codigoIn').value)}catch(e){return aviso('Ese código no es de Hierro. Cópialo entero.')}
+    const r=fusionarHoy(S,p);
+    if(!p.sesiones.length&&!r.activaAñadida)return aviso('El código no tiene entrenos de hoy.');
+    if(!r.añadidas&&!r.activaAñadida)return aviso('Ya estaba todo: no había nada que añadir.');
+    S.hist=r.hist;if(r.activaAñadida)S.activa=r.activa;
+    save();render();
+    aviso(`Añadidos ${r.añadidas} entreno${r.añadidas===1?'':'s'}${r.activaAñadida?' y el entreno en curso':''}.`);
+  },
   descarga(){S.descarga=Date.now();save();render()},
   findescarga(){S.descarga=null;save();render()},
   pausar(){parar();S.activa.pausa=Date.now();save();render()},

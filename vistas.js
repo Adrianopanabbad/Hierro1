@@ -131,6 +131,11 @@ perfil(){
   <button data-go="cuerpo">Peso, medidas y fotos</button><button data-go="criterios">Criterios de la app</button>
   <div class="card"><h2>Copia de seguridad</h2><p class="mu">Última: ${S.copia?fmtF(S.copia):'nunca'}. Guárdala en Archivos o iCloud.</p>
   <button data-act="exp">Exportar copia</button><label class="file">Restaurar copia<input type="file" accept=".json,application/json" id="imp" hidden></label></div>
+  <div class="card"><h2>Pasar el entreno de hoy</h2><p class="mu">Para llevar lo que has registrado de hoy de un sitio a otro (navegador o app del móvil). Solo añade lo que falte; no borra nada.</p>
+  <button data-act="codigo">Crear código de hoy</button>
+  ${codigoSalida?`<textarea id="codigoOut" readonly rows="4">${esc(codigoSalida)}</textarea><button data-act="copiar">Copiar código</button>`:''}
+  <label>Pegar código recibido<textarea id="codigoIn" rows="3" placeholder="HIERRO-HOY1:…"></textarea></label>
+  <button data-act="recibir">Añadir los entrenos de hoy</button></div>
   <p class="mu">Versión ${VERSION} · ${S.hist.length} entrenos guardados</p>`;
 },
 cuerpo(){
