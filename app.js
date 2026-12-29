@@ -1,6 +1,6 @@
 const KEY='hierro_v1';
 const DEF={perfil:{peso:82,altura:183,dias:5,min:60,modo:'g'},idx:0,swaps:{},hist:[],activa:null,copia:null};
-let S=load(), tab='inicio', timer={end:0,id:null}, audio=null, lock=null, guardaOk=true;
+let S=load(), tab='inicio', verEx=null, timer={end:0,id:null}, audio=null, lock=null, guardaOk=true;
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));return d?{...DEF,...d,perfil:{...DEF.perfil,...d.perfil}}:structuredClone(DEF)}catch(e){return structuredClone(DEF)}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));guardaOk=true}catch(e){guardaOk=false;alert('No se ha podido guardar en el móvil. Exporta una copia desde Perfil.')}}
 const $=s=>document.querySelector(s), ex=id=>EX.find(e=>e.id===id);
@@ -35,11 +35,38 @@ function ajustar(lista,max){
   for(let i=l.length-1;i>=0&&minutos(l)>max;i--) l[i].series=2;
   return l;
 }
-function volumen(){
-  const v={};
-  plan().forEach(d=>huecos(d).forEach(h=>{const e=ex(h.ex), parte=m=>m!=='Hombro'?m:e.pat==='lat'?'Hombro lateral':(e.pat==='escap'||e.pat==='tirh')?'Hombro posterior':'Hombro anterior';
-    const a=parte(e.mus);v[a]=(v[a]||0)+h.series;e.sec.forEach(m=>{const b=parte(m);v[b]=(v[b]||0)+h.series/2})}));
-  return Object.entries(v).sort((a,b)=>b[1]-a[1]);
+function sumaMusculos(v,id,n){
+  const e=ex(id), parte=m=>m!=='Hombro'?m:e.pat==='lat'?'Hombro lateral':(e.pat==='escap'||e.pat==='tirh')?'Hombro posterior':'Hombro anterior';
+  const a=parte(e.mus);v[a]=(v[a]||0)+n;e.sec.forEach(m=>{const b=parte(m);v[b]=(v[b]||0)+n/2});
+}
+const ordena=v=>Object.entries(v).sort((a,b)=>b[1]-a[1]);
+function volumen(){const v={};plan().forEach(d=>huecos(d).forEach(h=>sumaMusculos(v,h.ex,h.series)));return ordena(v)}
+
+// ---------- Progreso ----------
+// Marca de una serie: fuerza estimada (fórmula de Epley) o repeticiones si no hay peso
+const marca=s=>s.kg>0?+s.kg*(1+(+s.reps)/30):+s.reps;
+const mejorSerie=sets=>sets.reduce((m,x)=>!m||(+x.kg>+m.kg&&+x.kg>0&&!(+m.kg>0))||marca(x)>marca(m)?x:m,null);
+const textoSerie=x=>+x.kg>0?`${+x.kg} kg × ${+x.reps}`:`${+x.reps} reps`;
+// Con lastre y sin lastre no se comparan entre sí
+const comparables=(sets,kg)=>sets.filter(x=>(+x.kg>0)===(kg>0));
+function esRecord(id,serie){
+  const antes=comparables(historial(id).flatMap(h=>h.sets),+serie.kg);
+  return antes.length>0&&marca(serie)>Math.max(...antes.map(marca))+0.01;
+}
+const lunes=(atras=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*atras);return d.getTime()};
+function resumen(desde,hasta){
+  const ses=S.hist.filter(s=>s.fecha>=desde&&s.fecha<hasta), r={entrenos:ses.length,series:0,min:0,kilos:0,mus:{}};
+  ses.forEach(s=>{r.min+=+s.min||0;s.ejercicios.forEach(x=>{const mano=ex(x.ex).nombre.includes('mancuerna')?2:1;r.series+=x.sets.length;sumaMusculos(r.mus,x.ex,x.sets.length);x.sets.forEach(y=>r.kilos+=(+y.kg||0)*(+y.reps||0)*mano)})});
+  return r;
+}
+function grafica(pts,uni){
+  const W=320,H=170,v=pts.map(p=>p.v);let lo=Math.min(...v),hi=Math.max(...v);if(hi===lo){hi+=1;lo=Math.max(0,lo-1)}
+  const x=i=>pts.length===1?W/2:44+i*(W-56)/(pts.length-1), y=n=>16+(hi-n)/(hi-lo)*(H-44), f=n=>Math.round(n*10)/10;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolución en ${uni}">
+  ${[hi,lo].map(n=>`<line x1="40" x2="${W-6}" y1="${y(n)}" y2="${y(n)}" stroke="#2b3137"/><text x="0" y="${y(n)+4}" fill="#98a1a9" font-size="11">${f(n)}</text>`).join('')}
+  <polyline fill="none" stroke="#e8ff5a" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p.v)).join(' ')}"/>
+  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#e8ff5a"/>`).join('')}
+  <text x="40" y="${H-6}" fill="#98a1a9" font-size="11">${fmtF(pts[0].fecha)}</text>${pts.length>1?`<text x="${W-6}" y="${H-6}" text-anchor="end" fill="#98a1a9" font-size="11">${fmtF(pts[pts.length-1].fecha)}</text>`:''}</svg>`;
 }
 
 // ---------- Sobrecarga progresiva ----------
@@ -92,6 +119,7 @@ function marcar(i,j){
   if(!s.ok){
     if(!num(s.reps)) return alert('Escribe las repeticiones.');
     if(e.inc&&num(s.kg)===null) return alert('Escribe los kilos (0 si es sin peso).');
+    s.record=!S.activa.descarga&&esRecord(h.ex,{kg:num(s.kg)||0,reps:num(s.reps)});
     s.ok=true;descansar(h.desc);
     const sig=h.sets[j+1]; if(sig&&!sig.ok) sig.kg=s.kg;
   } else s.ok=false;
@@ -150,6 +178,26 @@ const siguiente=()=>plan()[S.idx%plan().length];
 const semana=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return S.hist.filter(s=>s.fecha>=d.getTime())};
 const pronto=(t,x)=>`<h1>${t}</h1><div class="card"><h2>Llega en la siguiente parte</h2><p class="mu">${x}</p></div>`;
 const V={
+progreso(){
+  const a=resumen(lunes(),Infinity), b=resumen(lunes(1),lunes());
+  const fila=(n,x,y,u='')=>`<tr><td>${n}</td><td><b>${x.toLocaleString('es-ES')}${u}</b></td><td class="mu">${y.toLocaleString('es-ES')}${u}</td></tr>`;
+  const ids=[...new Set(S.hist.slice().reverse().flatMap(s=>s.ejercicios.map(x=>x.ex)))];
+  if(!ids.length) return `<h1>Progreso</h1><div class="card"><p>Cuando termines tu primer entreno verás aquí gráficas, récords y el resumen semanal.</p></div>`;
+  const id=ids.includes(verEx)?verEx:ids[0];
+  const todo=historial(id).concat(S.hist.filter(s=>s.descarga).flatMap(s=>s.ejercicios.filter(x=>x.ex===id).map(x=>({...x,fecha:s.fecha})))).sort((p,q)=>p.fecha-q.fecha);
+  const conPeso=todo.some(h=>h.sets.some(x=>+x.kg>0));
+  const ses=todo.map(h=>({fecha:h.fecha,sets:comparables(h.sets,conPeso?1:0)})).filter(h=>h.sets.length);
+  const rec=mejorSerie(ses.flatMap(h=>h.sets));
+  return `<h1>Progreso</h1>
+  <div class="card"><h2>Esta semana</h2><table style="width:100%;text-align:left"><tr><th></th><th>Ahora</th><th class="mu">Anterior</th></tr>
+  ${fila('Entrenos',a.entrenos,b.entrenos)}${fila('Series',a.series,b.series)}${fila('Tiempo',a.min,b.min,' min')}${fila('Kilos totales',Math.round(a.kilos),Math.round(b.kilos),' kg')}</table>
+  <details><summary>Series por músculo</summary>${ordena({...b.mus,...a.mus}).map(([m])=>`<p>${m}: <b>${a.mus[m]||0}</b> <span class="mu">(antes ${b.mus[m]||0})</span></p>`).join('')}</details></div>
+  <div class="card"><h2>Por ejercicio</h2><select id="verEx">${ids.map(i=>`<option value="${i}" ${i===id?'selected':''}>${ex(i).nombre}</option>`).join('')}</select>
+  <p>🏆 Récord: <b>${textoSerie(rec)}</b></p>
+  <p class="mu">${conPeso?'Fuerza estimada (kg): combina peso y repeticiones de tu mejor serie.':'Repeticiones de tu mejor serie.'}</p>
+  ${grafica(ses.map(h=>({fecha:h.fecha,v:Math.max(...h.sets.map(marca))})),conPeso?'kg':'repeticiones')}
+  ${ses.slice(-8).reverse().map(h=>`<p><span class="mu">${fmtF(h.fecha)}</span> · ${h.sets.map(textoSerie).join(', ')}</p>`).join('')}</div>`;
+},
 inicio(){
   const d=siguiente(), w=semana();
   const copia=S.hist.length&&(!S.copia||Date.now()-S.copia>14*864e5);
@@ -158,6 +206,7 @@ inicio(){
   :`<div class="card"><p class="mu">Te toca · Día ${S.idx%plan().length+1}</p><h2>${PARTES[d]}</h2><button class="pri" data-go="entrenar">Ver y empezar</button></div>`}
   <div class="card"><h2>Esta semana</h2><p>${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series</p></div>
   ${S.hist.slice(-5).reverse().map(s=>`<div class="card"><b>${fmtF(s.fecha)} · ${DIAS[s.dia]?esc(DIAS[s.dia][0]):''}</b><p class="mu">${s.ejercicios.length} ejercicios · ${+s.min||0} min</p></div>`).join('')}
+  <button data-go="progreso">📈 Ver mi progreso</button><br>
   ${tocaDescarga()?`<div class="card"><h2>¿Semana de descarga?</h2><p class="mu">Llevas unas 6 semanas seguidas. Una semana con menos series ayuda a soltar fatiga.</p><button data-act="descarga">Activar 7 días</button></div>`:''}
   ${enDescarga()?`<div class="card"><p>Semana de descarga activa.</p></div>`:''}
   ${copia?`<div class="card warn"><p>Hace tiempo que no guardas una copia.</p><button data-act="exp">Exportar copia</button></div>`:''}`;
@@ -207,7 +256,7 @@ function sesion(){
   <div class="set"><span></span><span class="hd">${e.inc?(e.nombre.includes('mancuerna')?'kg/mano':/barra|multipower/.test(e.nombre)?'kg total':'kg'):'lastre kg'}</span><span class="hd">reps</span><span class="hd">RIR</span><span></span></div>
   ${h.sets.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span class="mu">${j+1}</span>
    <input inputmode="decimal" value="${esc(s.kg)}" data-s="${i},${j},kg"><input inputmode="numeric" value="${esc(s.reps)}" data-s="${i},${j},reps">
-   <select data-s="${i},${j},rir">${[0,1,2,3,4].map(r=>`<option ${s.rir===r?'selected':''}>${r}</option>`).join('')}</select><button data-ok="${i},${j}" aria-label="Serie hecha">✓</button></div>`).join('')}
+   <select data-s="${i},${j},rir">${[0,1,2,3,4].map(r=>`<option ${s.rir===r?'selected':''}>${r}</option>`).join('')}</select><button data-ok="${i},${j}" aria-label="Serie hecha">✓</button></div>${s.ok&&s.record?'<p class="mu">🏆 ¡Récord personal en esta serie!</p>':''}`).join('')}
   <button class="${h.dolor?'on':''}" data-dolor="${i}">${h.dolor?'⚠️ Marcado: me ha molestado':'Me ha molestado'}</button>
   <details><summary>Técnica y cambiar ejercicio</summary><p>${e.tec}</p><label>Cambiar por un equivalente</label><select data-swap="${i}">${opciones(e.pat).map(o=>`<option value="${o.id}" ${o.id===e.id?'selected':''}>${o.nombre}</option>`).join('')}</select></details></div>`}).join('')}
   <div class="card"><p class="mu">¿Vas justo de tiempo?</p><button data-act="corto">Dejar 2 series en lo que falta</button></div>
@@ -233,6 +282,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;
+  if(t.id==='verEx'){verEx=t.value;return render()}
   if(t.id==='imp'&&t.files[0])return importar(t.files[0]);
   if(t.dataset.swap!==undefined)return cambiar(+t.dataset.swap,t.value);
   const k=t.dataset.p; if(!k)return;
