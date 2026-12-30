@@ -59,9 +59,9 @@ with sync_playwright() as p:
     ev('localStorage.removeItem("hierro_v2")'); g.close(); g=pagina(); ev=g.evaluate
     check('copia espejo si falla la principal',ev('S.activa && S.activa.ejercicios[0].sets[0].kg')==22.5)
     g.click('nav [data-go=entrenar]'); g.click('[data-act=pausar]'); g.click('[data-act=reanudar]')
-    g.wait_for_timeout(700); g.click('[data-ok="0,1"]'); g.click('[data-ir="1"] >> nth=0'); g.fill('[data-s="1,0,kg"]','25'); g.wait_for_timeout(700); g.click('[data-ok="1,0"]')
+    g.wait_for_timeout(700); g.click('[data-rir="2"]'); g.click('[data-ok="0,1"]'); g.click('[data-ir="1"] >> nth=0'); g.fill('[data-s="1,0,kg"]','25'); g.wait_for_timeout(700); g.click('[data-rir="2"]'); g.click('[data-ok="1,0"]')
     # sustituir a mitad de sesión
-    g.click('[data-ir="2"] >> nth=0'); g.click('[data-act=menu]'); g.select_option('[data-swap="2"]','remo_t'); g.fill('[data-s="2,0,kg"]','30'); g.wait_for_timeout(700); g.click('[data-ok="2,0"]')
+    g.click('[data-ir="2"] >> nth=0'); g.click('[data-act=menu]'); g.select_option('[data-swap="2"]','remo_t'); g.fill('[data-s="2,0,kg"]','30'); g.wait_for_timeout(700); g.click('[data-rir="2"]'); g.click('[data-ok="2,0"]')
     # 6 finalizar
     g.click('[data-act=menu]'); g.click('[data-act=fin] >> nth=0')
     check('resumen al terminar','Entreno hecho' in g.inner_text('#app'))

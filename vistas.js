@@ -201,7 +201,7 @@ function sesion(){
   const editor=(y,k)=>{
     const aprox=e.tipo==='Compuesto'&&e.inc&&k===0&&!y.ok&&numero(y.kg)>0?`<p class="mu">Aproximación: ${n1(redondea(y.kg*0.5,e.inc))} kg × 8 y ${n1(redondea(y.kg*0.75,e.inc))} kg × 4 (no se apuntan).</p>`:'';
     return `<div class="card editor"><h3>Serie ${k+1}${y.ok?' · corregir':''}</h3>${paso(y,k,'kg',{'lastre kg':'Lastre (kg)','kg/mano':'Kilos por mano','kg total':'Kilos en total',kg:'Kilos'}[unidadKg(e)],'decimal')}${paso(y,k,'reps','Repeticiones','numeric')}
-    <span class="mu">¿Cuántas te quedaban?</span><div class="rir">${[0,1,2,3,4].map(r=>`<button class="${(r<4?+y.rir===r:+y.rir>=4)?'on':''}" data-rir="${r}">${r<4?r:'4+'}</button>`).join('')}</div>${y.ok?`<button class="enlace" data-desmarcar="${k}">Desmarcar serie</button>`:''}${aprox}</div>`;
+    <span class="mu">¿Cuántas te quedaban?</span><div class="rir">${[0,1,2,3,4].map(r=>`<button class="${y.rir!==''&&(r<4?+y.rir===r:+y.rir>=4)?'on':''}" data-rir="${r}">${r<4?r:'4+'}</button>`).join('')}</div>${y.ok?`<button class="enlace" data-desmarcar="${k}">Desmarcar serie</button>`:''}${aprox}</div>`;
   };
   const series=h.sets.map((y,k)=>(k===j?editor(y,k):fila(y,k))+(k===ultHecha?consejoHtml(h,e,completo):'')).join('');
   const calienta=i===0&&!seriesHechas()?`<details class="plegado"><summary>Calentamiento</summary><p>${/Cuádriceps|Glúteos|Isquios/.test(e.mus)?'10 sentadillas sin peso<br>10 puentes de glúteo':HOMBRO[S.perfil.modo]}</p></details>`:'';

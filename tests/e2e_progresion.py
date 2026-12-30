@@ -58,6 +58,14 @@ with sync_playwright() as p:
     sig=float(ev(f"S.activa.ejercicios[{hom}].sets[1].kg"))
     check(f'hombro: mantiene, "{t}"', n==1 and 'Mantén 20' in t and sig==20)
     g.click(f'.tramos [data-ir="{tres[2]}"]')
+    # RIR sin marcar y repeticiones copiadas
+    k=next(i for i,_ in con if i not in tres and i!=hom); g.click(f'.tramos [data-ir="{k}"]')
+    check('el RIR no viene marcado', g.locator('.rir .on').count()==0)
+    g.wait_for_timeout(650); g.fill(f'[data-s="{k},0,kg"]','20'); mn=ev(f"S.activa.ejercicios[{k}].min"); g.fill(f'[data-s="{k},0,reps"]',str(mn+2)); g.click(f'[data-ok="{k},0"]')
+    check('sin RIR no se guarda la serie', not ev(f"S.activa.ejercicios[{k}].sets[0].ok"))
+    g.click('[data-rir="2"]'); g.click(f'[data-ok="{k},0"]')
+    check('la serie 2 copia las repeticiones y sigue sin RIR', int(ev(f"S.activa.ejercicios[{k}].sets[1].reps"))==mn+2 and g.locator('.rir .on').count()==0)
+    g.click(f'.tramos [data-ir="{tres[2]}"]')
     # corregir recalcula
     i=tres[2]; g.click('[data-sel="2"]'); h=ev(f"S.activa.ejercicios[{i}].max"); serie(i,2,h,2)
     check('corregir una serie recalcula', 'Baja a' not in g.inner_text('.evalua'))

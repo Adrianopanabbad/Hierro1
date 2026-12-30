@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='4.3';
+const VERSION='4.4';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], menu=false, reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -38,7 +38,7 @@ function nuevoEj(h){
     p={accion:'descarga',kg:u?Math.max(...u.sets.map(s=>s.kg)):null,reps:h.min,por:'Semana de descarga: mismo peso, menos series y deja 3-4 repeticiones sin hacer.'};
     series=Math.max(1,Math.round(series*0.6));
   }
-  return {...h,series,dolor:false,prop:p,sets:Array.from({length:series},()=>({kg:p.kg??(ejercicio(h.ex).inc?'':0),reps:p.reps,rir:enDescarga()?3:h.rir,ok:false}))};
+  return {...h,series,dolor:false,prop:p,sets:Array.from({length:series},()=>({kg:p.kg??(ejercicio(h.ex).inc?'':0),reps:p.reps,rir:'',ok:false}))};
 }
 function empezar(nombre,diaId,lista){
   if(S.activa&&!confirm('Hay un entreno a medias. ¿Descartarlo?'))return ir('entrenar');
@@ -53,6 +53,7 @@ const actual=()=>S.activa.ejercicios[S.activa.actual];
 function marcar(i,j){
   const h=S.activa.ejercicios[i], s=h.sets[j];
   if(!s.ok&&Date.now()-marcar.t<600)return; // evita marcar dos series con un doble toque
+  if(s.rir==='')return aviso('Marca cuántas repeticiones te quedaban.');
   const r=validaSerie(s,ejercicio(h.ex));if(r.error)return aviso(r.error);
   const eraCorreccion=s.ok;
   const previas=h.sets.filter((x,k)=>k!==j&&x.ok).map(x=>validaSerie(x,ejercicio(h.ex)).serie).filter(Boolean);
@@ -71,12 +72,14 @@ function marcar(i,j){
 marcar.t=0;
 // Objetivo del ejercicio en la sesión (rango y RIR)
 const objOf=h=>({series:h.series,min:h.min,max:h.max,rir:h.rir});
-// Rellena el peso de las series pendientes con la recomendación de la última serie hecha (se puede cambiar)
+// Rellena peso y repeticiones de las series pendientes según la última serie hecha (se puede cambiar)
 function prefill(h){
   const e=ejercicio(h.ex), ult=h.sets.map((x,k)=>x.ok?k:-1).filter(k=>k>=0).pop();
-  if(!e.inc||ult==null||S.activa.descarga)return;
-  const kg=consejoSerie(e,objOf(h),h.sets[ult],h.dolor,historial(S.hist,h.ex)).kg;
-  h.sets.forEach(x=>{if(!x.ok)x.kg=kg});
+  if(ult==null)return;
+  const u=h.sets[ult], r=S.activa.descarga?{accion:'mantener',kg:u.kg}:consejoSerie(e,objOf(h),u,h.dolor,historial(S.hist,h.ex));
+  // Mismo peso: se copian las repeticiones. Si cambia el peso, se parte del mínimo del rango.
+  const reps=r.accion==='mantener'?u.reps:h.min;
+  h.sets.forEach(x=>{if(!x.ok){x.reps=reps;if(e.inc)x.kg=r.kg}});
 }
 function paso(clave,signo){
   const h=actual(), j=h.sel!=null?h.sel:h.sets.findIndex(x=>!x.ok), s=h.sets[j], e=ejercicio(h.ex);if(!s)return;
@@ -174,7 +177,7 @@ const ACT={
   reanudar(){S.activa.pausaTotal+=Date.now()-S.activa.pausa;S.activa.pausa=null;save();render();despierto()},
   fin:terminar,
   descartar(){descartar('¿Descartar este entreno? Se perderá lo marcado.')},
-  masserie(){menu=false;const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min,rir:h.rir};if(h.sets.length>=10)return render();h.sets.push({kg:u.kg,reps:u.reps,rir:u.rir,ok:false});h.sel=null;save();render()},
+  masserie(){menu=false;const h=actual(),u=h.sets[h.sets.length-1]||{kg:'',reps:h.min};if(h.sets.length>=10)return render();h.sets.push({kg:u.kg,reps:u.reps,rir:'',ok:false});h.sel=null;save();render()},
   menosserie(){menu=false;const h=actual(),u=h.sets[h.sets.length-1];if(!u||(u.ok&&!confirm('Esa serie está marcada. ¿Borrarla?')))return render();h.sets.pop();h.sel=null;save();render()},
   descansar(){descansar(actual().desc)},
   quitarej(){menu=false;const h=actual();if(h.sets.some(s=>s.ok)&&!confirm('Perderás sus series marcadas. ¿Quitar?'))return render();S.activa.ejercicios.splice(S.activa.actual,1);S.activa.actual=Math.max(0,S.activa.actual-1);save();render()},
