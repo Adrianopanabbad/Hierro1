@@ -66,6 +66,15 @@ with sync_playwright() as p:
     g.click('[data-rir="2"]'); g.click(f'[data-ok="{k},0"]')
     check('la serie 2 copia las repeticiones y sigue sin RIR', int(ev(f"S.activa.ejercicios[{k}].sets[1].reps"))==mn+2 and g.locator('.rir .on').count()==0)
     g.click(f'.tramos [data-ir="{tres[2]}"]')
+    # molestia antes de la primera serie
+    d=ev("S.activa.ejercicios.findIndex((h,i)=>i>2&&ejercicio(h.ex).inc>0&&!h.sets.some(x=>x.ok))")
+    g.click(f'.tramos [data-ir="{d}"]'); g.wait_for_timeout(200); g.fill(f'[data-s="{d},0,kg"]','20')
+    g.click('[data-act=menu]'); g.click('[data-dolor]'); inc=ev(f"ejercicio(S.activa.ejercicios[{d}].ex).inc")
+    kg=float(ev(f"S.activa.ejercicios[{d}].sets[0].kg")); n,t=tarjeta()
+    check(f'molestia sin series: baja al momento, "{t}"', n==1 and 'Baja a' in t and abs(kg-(20-inc))<0.01)
+    g.click('[data-act=menu]'); g.click('[data-dolor]')
+    check('al desmarcarla vuelve el peso anterior', float(ev(f"S.activa.ejercicios[{d}].sets[0].kg"))==20)
+    g.click(f'.tramos [data-ir="{tres[2]}"]')
     # corregir recalcula
     i=tres[2]; g.click('[data-sel="2"]'); h=ev(f"S.activa.ejercicios[{i}].max"); serie(i,2,h,2)
     check('corregir una serie recalcula', 'Baja a' not in g.inner_text('.evalua'))

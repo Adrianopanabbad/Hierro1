@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='5.0';
+const VERSION='5.1';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], menu=false, reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -75,7 +75,14 @@ const objOf=h=>({series:h.series,min:h.min,max:h.max,rir:h.rir});
 // Rellena peso y repeticiones de las series pendientes según la última serie hecha (se puede cambiar)
 function prefill(h){
   const e=ejercicio(h.ex), ult=h.sets.map((x,k)=>x.ok?k:-1).filter(k=>k>=0).pop();
-  if(ult==null)return;
+  if(ult==null){
+    // Sin series aún: la molestia baja el peso al momento; al desmarcarla vuelve el de antes
+    if(h.dolor){
+      h.antes=h.sets.map(x=>({kg:x.kg,reps:x.reps}));
+      h.sets.forEach(x=>{if(e.inc&&numero(x.kg)>0)x.kg=evaluaSerie(e,objOf(h),{kg:numero(x.kg),reps:h.min,rir:2},true).kg;x.reps=h.min});
+    }else if(h.antes){h.sets.forEach((x,k)=>{if(h.antes[k])Object.assign(x,h.antes[k])});delete h.antes}
+    return;
+  }
   const u=h.sets[ult], r=S.activa.descarga?{accion:'mantener',kg:u.kg}:consejoSerie(e,objOf(h),u,h.dolor,historial(S.hist,h.ex));
   // Mismo peso: se copian las repeticiones. Si cambia el peso, se parte del mínimo del rango.
   const reps=r.accion==='mantener'?u.reps:h.min;

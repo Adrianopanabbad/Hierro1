@@ -246,6 +246,10 @@ const FLECHA={subir:'↑ ',bajar:'↓ ',mantener:'→ ',revisar:'! '};
 const tarjeta=(accion,titulo,motivo)=>`<div class="evalua ${accion}"><b>${FLECHA[accion]||''}${titulo}</b><span>${motivo}</span></div>`;
 const textoAccion=(r,e)=>r.accion==='subir'?`Sube a ${n1(r.kg)} kg`:r.accion==='bajar'?(e.inc?`Baja a ${n1(r.kg)} kg`:'Baja la dificultad'):r.accion==='revisar'?'Revisa este ejercicio':(e.inc?`Mantén ${n1(r.kg)} kg`:'Mantén el peso corporal');
 function consejoInicial(h){
+  if(h.dolor){
+    const e=ejercicio(h.ex), kg=numero(h.sets[0]?.kg);
+    return tarjeta('bajar',!e.inc?'Baja la dificultad':kg>0?`Baja a ${n1(kg)} kg × ${h.min}`:'Usa menos peso','Te ha molestado: empieza más ligero. Si vuelve a molestar, para este ejercicio.');
+  }
   const p=h.prop;if(!p||!p.por)return '';
   const t={inicio:'Primera vez',subir:'Sube a',mantener:'Mantén',bajar:'Baja a',revisar:'Revisa',descarga:'Descarga'}[p.accion]||'Objetivo';
   return tarjeta(p.accion,p.kg?`${t} ${n1(p.kg)} kg × ${p.reps}`:`${t}: ${p.reps} reps`,p.por);
