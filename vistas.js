@@ -23,6 +23,22 @@ const filasDia=l=>l.map(h=>`<p>${ejercicio(h.ex).nombre}<br><span class="mu">${h
 const CORTOS={press_inc:'Press inclinado',press_inc_multi:'Inclinado multi',press_inc_maq:'Inclinado máq.',flex_pies:'Flex. pies alto',press_banca:'Press banca',press_barra:'Banca barra',press_maq:'Press máquina',flex:'Flexiones',fondos:'Fondos',cruce:'Cruces',pecdeck:'Contractora',flex_def:'Flex. déficit',press_hombro:'Press hombro',press_hombro_maq:'Hombro máq.',pike:'Flex. pica',elev_lat:'Lateral polea',elev_lat_m:'Laterales',lat_iso:'Lateral pared',jalon:'Jalón neutro',jalon_ancho:'Jalón ancho',dom:'Dominadas',toalla:'Jalón toalla',remo_apoyo:'Remo apoyado',remo_polea:'Remo polea',remo_t:'Remo T',remo_inv:'Remo invertido',remo_mesa:'Remo mesa',facepull:'Face pull',rot_ext:'Rotación ext.',pajaro:'Pájaros',ytw:'Elevación en Y',curl_inc:'Curl inclinado',curl_polea:'Curl polea',curl_z:'Curl Z',chin:'Dom. supinas',curl_toalla:'Curl toalla',ext_tri:'Tríceps cabeza',push_tri:'Tríceps polea',flex_dia:'Flex. diamante',sent_barra:'Sentadilla',prensa:'Prensa',hack:'Hack',sent_multi:'Sentadilla multi',sent_peso:'Sent. lenta',bulgara:'Búlgara',zancada:'Zancadas',rdl_barra:'Rumano barra',rdl:'Rumano',rdl_1:'Rumano 1 pierna',hip:'Hip thrust',puente_1:'Puente glúteo',ext_cuad:'Ext. cuádriceps',sissy:'Sissy',curl_fem:'Femoral sentado',curl_tumb:'Femoral tumbado',nordico:'Nórdico',gemelo:'Gemelos de pie',gemelo_sent:'Gemelos sentado',gemelo_1:'Gemelo 1 pierna',crunch:'Crunch',elev_pier:'Elev. piernas'};
 const nombreCorto=e=>CORTOS[e.id]||e.nombre;
 
+// Series efectivas de esta semana frente a las que prevé la rutina, por músculo
+function musculosSemana(){
+  const plan=volumenRutina(S.rutina.dias), hecho=resumen(S.hist,lunes(Date.now()),Infinity).mus;
+  const filas=Object.entries(plan).sort((a,b)=>b[1]-a[1]);
+  if(!filas.length)return '';
+  const fila=([m,p])=>{const h=hecho[m]||0;return `<div class="musculo"><p><span>${m}</span><span class="mu">${n1(h)} de ${n1(p)}</span></p><div class="barra"><i style="width:${Math.min(100,h/p*100)}%"></i></div></div>`};
+  return `<div class="card"><h2>Series por músculo</h2><p class="mu">Esta semana, frente a tu plan. Cuentan las series con RIR 4 o menos.</p>${filas.slice(0,5).map(fila).join('')}${filas.length>5?`<details><summary>Ver todos</summary>${filas.slice(5).map(fila).join('')}</details>`:''}</div>`;
+}
+// Cuánto falta para el siguiente rango
+function barraRango(p){
+  const actual=rangoDe(p), sig=RANGOS.find(r=>r[1]>actual[1]);
+  if(!sig)return '<div class="barra"><i style="width:100%"></i></div><p class="mu">Rango máximo.</p>';
+  const tramo=Math.max(0,Math.min(1,(p-actual[1])/(sig[1]-actual[1])));
+  return `<div class="barra"><i style="width:${tramo*100}%;background:${sig[2]}"></i></div><p class="mu">Te falta un ${n1(Math.max(0.1,sig[1]-p))} % de mejora para ${sig[0]}.</p>`;
+}
+
 // ----- Vistas -----
 const V={
 fin(){
@@ -38,15 +54,16 @@ inicio(){
   const av=avisos(S.hist,S.rutina,Date.now());
   const copia=S.hist.length&&(!S.copia||Date.now()-S.copia>14*864e5);
   return `<h1>Hierro</h1>
+  ${copia?`<div class="card warn"><h2>Guarda una copia</h2><p class="mu">${S.copia?`La última es del ${fmtF(S.copia)}.`:'Todavía no tienes ninguna.'} Tus datos solo están en este móvil.</p><button data-act="exp">Exportar copia</button></div>`:''}
   ${S.activa?`<div class="card hero"><p class="eyebrow">Entreno a medias</p><h2>${esc(S.activa.nombre)}</h2><button class="pri" data-go="entrenar">Continuar</button></div>`
   :`<div class="card hero"><p class="eyebrow">Te toca · Día ${S.idx%S.rutina.dias.length+1}</p><h2>${esc(d.partes||d.nombre)}</h2><button class="pri" data-start="${d.id}">Empezar</button></div>`}
   <div class="card"><h2>Esta semana</h2><div class="dots">${Array.from({length:S.perfil.dias},(_,i)=>`<i class="${i<w.length?'ok':''}"></i>`).join('')}</div><p class="mu">${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series · racha: ${r.entrenos} ${r.entrenos===1?'entreno':'entrenos'}</p></div>
+  ${musculosSemana()}
   ${av.length?`<div class="card warn">${tipo('Recomendación')}${av.map(a=>`<p><b>${a.titulo}</b><br><span class="mu">${esc(a.texto)}</span></p>`).join('')}</div>`:''}
   ${tocaDescarga()?`<div class="card"><h2>¿Semana de descarga?</h2><p class="mu">Llevas unas 6 semanas seguidas. Una semana con menos series ayuda a soltar fatiga.</p><button data-act="descarga">Activar 7 días</button></div>`:''}
   ${enDescarga()?`<div class="card"><p>Semana de descarga activa.</p><button data-act="findescarga">Desactivar</button></div>`:''}
-  <button data-go="progreso">Ver mi progreso</button><button data-go="historial">Historial de entrenos</button><br>
-  ${calendario()}
-  ${copia?`<div class="card warn"><p>Hace tiempo que no guardas una copia.</p><button data-act="exp">Exportar copia</button></div>`:''}`;
+  <div class="lista-ios"><button data-go="progreso">Ver mi progreso</button><button data-go="historial">Historial de entrenos</button></div>
+  ${calendario()}`;
 },
 entrenar(){
   if(S.activa)return sesion();
@@ -121,7 +138,7 @@ rangos(){
   return `<h1>Rangos</h1><div class="card">${mapaCuerpo(Object.fromEntries(medias.map(([m,p])=>[m,rangoDe(p)[2]])))}
   <p>${RANGOS.map(r=>`<span class="tag"><span style="color:${r[2]}">●</span> ${r[0]} +${r[1]} %</span>`).join('')}</p>
   <p class="mu">Mide cuánto has mejorado desde tu primer registro. Es una escala propia para motivarte, no una medida científica de músculo. Gris: sin datos.</p></div>
-  ${lista.length?`<div class="card"><h2>Por músculo</h2>${medias.map(([m,p])=>`<p>${m} · ${chip(p)}</p>`).join('')}</div><div class="card"><h2>Por ejercicio</h2>${lista.map(x=>`<p>${x.e.nombre}<br>${chip(x.p)}</p>`).join('')}</div>`:'<div class="card"><p>Registra tu primer entreno. Todo empieza en Hierro.</p></div>'}`;
+  ${lista.length?`<div class="card"><h2>Por músculo</h2>${medias.map(([m,p])=>`<p>${m} · ${chip(p)}</p>`).join('')}</div><div class="card"><h2>Por ejercicio</h2>${lista.map(x=>`<div class="rango"><p><span>${x.e.nombre}</span><span class="nivel">${chip(x.p)}</span></p>${barraRango(x.p)}</div>`).join('')}</div>`:'<div class="card"><p>Registra tu primer entreno. Todo empieza en Hierro.</p></div>'}`;
 },
 biblioteca(){
   return `<h1>Biblioteca</h1><input id="busca" placeholder="Buscar ejercicio o músculo" value="${esc(busca)}">

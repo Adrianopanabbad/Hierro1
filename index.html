@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Hierro">
-<meta name="theme-color" content="#f3f5f7">
+<meta name="theme-color" content="#f2f2f7">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <style>
@@ -68,8 +68,8 @@ table{width:100%;text-align:left}
 .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.cifras b{display:block;font-size:34px}.cifras span{color:var(--mu);font-size:13px}
 /* Fase 3: identidad HIERRO */
 textarea{font:inherit;font-size:16px;width:100%;background:#fff;color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;resize:vertical}
-:root{--hi:"Avenir Next Condensed","Arial Narrow",-apple-system,system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
-h1,h2,.cifras b,#rest b,.cab h1{font-family:var(--hi);font-stretch:condensed;letter-spacing:.2px}
+:root{--hi:-apple-system,system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
+h1,h2,.cifras b,#rest b,.cab h1{font-family:var(--hi)}
 h1{font-size:40px;font-weight:700;letter-spacing:.2px;margin:2px 0 16px}
 h2{font-weight:700;letter-spacing:.2px}
 .card{background:var(--card);border-color:var(--line);box-shadow:0 4px 16px #15181d0f;border-radius:22px}
@@ -128,6 +128,51 @@ body.sesion #app>.hoja{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:7
 button.peligro{color:var(--bad)}
 body.sesion #nueva{display:none!important}
 body.sesion #aviso{pointer-events:none}
+
+/* Estilo iOS */
+:root{--bg:#f2f2f7;--card:#fff;--soft:#e9e9ee;--line:#d8d8dc;--tx:#1c1c1e;--mu:#6c6c70;--bad:#d70015}
+body{font:17px/1.4 -apple-system,system-ui,sans-serif;letter-spacing:-.2px}
+h1{font-size:34px;font-weight:700;letter-spacing:-.4px;margin:4px 0 16px}
+h2{font-size:20px;font-weight:600;letter-spacing:-.3px}
+.card,.plegado{border:0;box-shadow:none;border-radius:16px}
+.card{padding:16px;margin-bottom:16px}
+.plegado.dentro{border-radius:0}
+.hero h2{font-size:28px}.hoy h2{font-size:34px}
+button,.file{font-weight:600;border-radius:12px;min-height:50px}
+button:active{transform:none;opacity:.6}
+button.pri{border-radius:14px;box-shadow:none;font-size:17px;min-height:56px}
+input,select,textarea{border-radius:10px}
+.warn{border:0}.warn h2{color:var(--bad)}
+.tipo{border:0;background:var(--soft);text-transform:none;letter-spacing:0;font-size:12px;font-weight:600}
+.hd,.eyebrow{text-transform:none;letter-spacing:0}
+.dots i.ok{box-shadow:none}
+/* barra de pestañas como la de iOS */
+nav{left:0;right:0;bottom:0;border-radius:0;border:0;border-top:.5px solid var(--line);box-shadow:none;background:#f9f9f9ee;padding:4px 4px env(safe-area-inset-bottom)}
+nav button{font-weight:500;font-size:10px;min-height:50px;padding:4px 0;letter-spacing:0}
+nav button.on,body.entrenar nav button.on{background:none}
+nav svg{width:26px;height:26px}
+#rest{bottom:calc(env(safe-area-inset-bottom) + 66px)}#nueva{bottom:calc(env(safe-area-inset-bottom) + 70px)}
+/* listas agrupadas con flecha */
+.lista-ios{background:var(--card);border-radius:16px;margin-bottom:16px;overflow:hidden}
+.lista-ios button{margin:0;background:none;border-radius:0;text-align:left;font-weight:400;display:flex;justify-content:space-between;align-items:center}
+.lista-ios button+button{border-top:.5px solid var(--line)}
+.lista-ios button::after{content:"›";color:#b4b4b9;font-size:22px}
+.cal .d{border-radius:50%}
+/* RIR como control segmentado */
+.rir{gap:2px;padding:2px;background:var(--soft);border-radius:12px}
+.rir button{background:none;border-radius:10px;min-height:48px}
+body.entrenar .rir button.on{background:#fff;box-shadow:0 1px 4px #0002}
+.tramos button{background:var(--card)}
+.serie{border:0;border-radius:12px}.evalua{border-radius:12px;background:var(--card)}
+.pasoFila button{border-radius:14px}
+body.sesion #app>.hoja{background:var(--bg);border:0}
+.hoja>button,.hoja .fila button{background:var(--card)}
+.dock{border-top:.5px solid var(--line)}
+.dock button.pri{min-height:64px;font-size:20px}
+/* barras de músculo y de rango */
+.nivel{white-space:nowrap}
+.musculo,.rango{margin-top:14px}.musculo p,.rango p{margin:0 0 6px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}.rango p.mu{margin:6px 0 0}
+.barra{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.barra i{display:block;height:100%;background:#8fbf14;border-radius:9px}
 </style>
 </head>
 <body>
