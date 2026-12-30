@@ -241,6 +241,34 @@ function migrar(d){
 }
 
 Object.assign(G,{ejercicio,uid,numero,validaSerie,lunes,sumaDias,diaKey,historial,marca,comparables,mejorSerie,tipoCarga,esRecord,mejorMarca,propuesta,evaluaSerie,consejoSerie,evaluaEjercicio,estancado,redondea,efectivas,sumaMusculos,volumenRutina,resumen,avisos,huecoNuevo,opciones,minutos,ajustar,generaRutina,racha,RANGOS,rangoDe,mejora,vacio,migrar,limpiaHueco,limpiaTexto});
+// ----- Informe en texto de los últimos 30 días, calculado solo con lo registrado -----
+function informe(S,ahora){
+  const DIA=864e5, desde=ahora-30*DIA, num=x=>(Math.round(x*10)/10).toLocaleString('es-ES');
+  const a=resumen(S.hist,desde,ahora+1), b=resumen(S.hist,desde-30*DIA,desde), plan=volumenRutina(S.rutina.dias);
+  const L=['INFORME HIERRO · últimos 30 días','',
+    `Entrenos: ${a.entrenos} (30 días antes: ${b.entrenos})`,
+    `Series: ${a.series}, efectivas ${a.efectivas} (antes: ${b.series}, ${b.efectivas})`,
+    `Kilos totales: ${Math.round(a.kilos)} (antes: ${Math.round(b.kilos)})`];
+  const recientes=S.hist.filter(s=>s.fecha>=desde&&s.fecha<=ahora);
+  const ids=[...new Set(recientes.flatMap(s=>s.ejercicios.map(x=>x.ex)))];
+  const prog=[], parados=[];
+  ids.forEach(id=>{
+    const e=ejercicio(id); if(!e)return;
+    const h=historial(S.hist,id), conPeso=tipoCarga(h), v=h.map(x=>({f:x.fecha,m:mejorMarca(x,conPeso)})).filter(x=>x.m>0);
+    const en=v.filter(x=>x.f>=desde);
+    if(en.length>1){const d=(en[en.length-1].m/en[0].m-1)*100;prog.push([e.nombre,d])}
+    if(estancado(h))parados.push(e.nombre);
+  });
+  if(prog.length){L.push('','Cambio de fuerza (estimación):');prog.sort((x,y)=>y[1]-x[1]).forEach(([n,d])=>L.push(`- ${n}: ${d>0?'+':''}${num(d)} %`))}
+  if(parados.length)L.push('','Sin mejorar en 3 sesiones: '+parados.join(', '));
+  L.push('','Series efectivas por semana (media / plan):');
+  Object.entries(plan).sort((x,y)=>y[1]-x[1]).forEach(([m,p])=>L.push(`- ${m}: ${num((a.mus[m]||0)*7/30)} / ${num(p)}`));
+  const molestias=recientes.flatMap(s=>s.ejercicios.filter(x=>x.dolor).map(x=>ejercicio(x.ex)?.nombre)).filter(Boolean);
+  if(molestias.length)L.push('','Molestias marcadas: '+[...new Set(molestias)].join(', ')+` (${molestias.length})`);
+  return L.join('\n');
+}
+Object.assign(G,{informe});
+
 // ----- Traspaso del entreno de hoy (sin servidor: se copia y se pega un código) -----
 const PREF_HOY='HIERRO-HOY1:';
 const b64=t=>{const bytes=new TextEncoder().encode(t);let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)};

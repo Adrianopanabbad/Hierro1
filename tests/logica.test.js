@@ -105,3 +105,14 @@ test('hombro serie a serie: no contradice la próxima sesión',()=>{
   assert.equal(L.consejoSerie(E,O,S,true,[ant(20,3)]).accion,'bajar','molestia');
   assert.equal(L.consejoSerie({inc:2},O,S,false,[]).accion,'subir','sin hombro sube normal');
 });
+
+test('informe de 30 días con datos reales',()=>{
+  const ahora=Date.now(), S=L.vacio();
+  const ses=(d,kg,dolor)=>({id:'i'+d,fecha:ahora-d*864e5,dia:'x',nombre:'Torso',min:50,descarga:false,ejercicios:[{ex:'press_inc',plan:3,dolor,sets:[{kg,reps:8,rir:2}]}]});
+  S.hist=[ses(20,20,false),ses(3,22,true)];
+  const t=L.informe(S,ahora);
+  assert.match(t,/Entrenos: 2 \(30 días antes: 0\)/);
+  assert.match(t,/Press inclinado con mancuernas: \+10 %/);
+  assert.match(t,/Molestias marcadas: Press inclinado/);
+  assert.ok(encodeURIComponent(t).length<6000);
+});

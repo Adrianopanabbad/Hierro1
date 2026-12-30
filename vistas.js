@@ -39,6 +39,11 @@ function barraRango(p){
   return `<div class="barra"><i style="width:${tramo*100}%;background:${sig[2]}"></i></div><p class="mu">Te falta un ${n1(Math.max(0.1,sig[1]-p))} % de mejora para ${sig[0]}.</p>`;
 }
 
+// Ajustes que solo viven en este móvil
+const leeAjuste=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+// Toca informe si hay al menos 2 semanas de datos y no se ha preparado ninguno en 30 días
+const tocaInforme=()=>S.hist.length>1&&Date.now()-S.hist[0].fecha>=14*864e5&&Date.now()-(+leeAjuste('hierro_informe')||0)>30*864e5;
+
 // ----- Vistas -----
 const V={
 fin(){
@@ -55,6 +60,7 @@ inicio(){
   const copia=S.hist.length&&(!S.copia||Date.now()-S.copia>14*864e5);
   return `<h1>Hierro</h1>
   ${copia?`<div class="card warn"><h2>Guarda una copia</h2><p class="mu">${S.copia?`La última es del ${fmtF(S.copia)}.`:'Todavía no tienes ninguna.'} Tus datos solo están en este móvil.</p><button data-act="exp">Exportar copia</button></div>`:''}
+  ${tocaInforme()?'<div class="card"><h2>Informe del mes</h2><p class="mu">Ya toca. Se abre en Mail, listo para enviar.</p><button data-act="informe">Preparar informe</button></div>':''}
   ${S.activa?`<div class="card hero"><p class="eyebrow">Entreno a medias</p><h2>${esc(S.activa.nombre)}</h2><button class="pri" data-go="entrenar">Continuar</button></div>`
   :`<div class="card hero"><p class="eyebrow">Te toca · Día ${S.idx%S.rutina.dias.length+1}</p><h2>${esc(d.partes||d.nombre)}</h2><button class="pri" data-start="${d.id}">Empezar</button></div>`}
   <div class="card"><h2>Esta semana</h2><div class="dots">${Array.from({length:S.perfil.dias},(_,i)=>`<i class="${i<w.length?'ok':''}"></i>`).join('')}</div><p class="mu">${w.length} de ${S.perfil.dias} entrenos · ${w.reduce((a,s)=>a+s.ejercicios.reduce((b,x)=>b+x.sets.length,0),0)} series · racha: ${r.entrenos} ${r.entrenos===1?'entreno':'entrenos'}</p></div>
@@ -156,6 +162,9 @@ perfil(){
   <button data-go="cuerpo">Peso, medidas y fotos</button><button data-go="criterios">Criterios de la app</button>
   <div class="card"><h2>Copia de seguridad</h2><p class="mu">Última: ${S.copia?fmtF(S.copia):'nunca'}. Guárdala en Archivos o iCloud.</p>
   <button data-act="exp">Exportar copia</button><label class="file">Restaurar copia<input type="file" accept=".json,application/json" id="imp" hidden></label></div>
+  <div class="card"><h2>Informe mensual</h2><p class="mu">Hierro lo calcula y lo abre en Mail. Tú solo pulsas enviar.</p>
+  <label>Enviar a<input id="correo" type="email" autocapitalize="off" value="${esc(leeAjuste('hierro_correo'))}" placeholder="tu@correo.com"></label>
+  <button data-act="informe">Preparar informe</button></div>
   <div class="card"><h2>Pasar el entreno de hoy</h2><p class="mu">Para llevar lo que has registrado de hoy de un sitio a otro (navegador o app del móvil). Solo añade lo que falte; no borra nada.</p>
   <button data-act="codigo">Crear código de hoy</button>
   ${codigoSalida?`<textarea id="codigoOut" readonly rows="4">${esc(codigoSalida)}</textarea><button data-act="copiar">Copiar código</button>`:''}

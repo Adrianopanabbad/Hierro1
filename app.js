@@ -1,5 +1,5 @@
 // Estado y acciones
-const VERSION='5.1';
+const VERSION='5.2';
 let S=null, tab='inicio', verEx=null, verMus=null, verSesion=null, editDia=null, busca='', filtro='', mesVer=0, fotos=[], menu=false, reloj=null, audio=null, lock=null;
 
 function save(){ if(!Almacen.guardar(S)) aviso('No se ha podido guardar en el móvil. Libera espacio y exporta una copia desde Perfil.') }
@@ -167,6 +167,13 @@ const ACT={
   mas30(){S.activa.descansoFin+=30000;menu=false;save();tic();render()},
   luego(){menu=false;const l=S.activa.ejercicios;l.push(...l.splice(S.activa.actual,1));l.forEach(x=>x.sel=null);save();render()},
   exp:exportar,
+  informe(){
+    const para=leeAjuste('hierro_correo');
+    if(!para){ir('perfil');aviso('Escribe aquí tu correo y pulsa «Preparar informe».');return}
+    try{localStorage.setItem('hierro_informe',Date.now())}catch(e){}
+    const texto=informe(S,Date.now());render();
+    location.href=`mailto:${encodeURIComponent(para).replace('%40','@')}?subject=${encodeURIComponent('Informe Hierro '+new Date().toLocaleDateString('es-ES'))}&body=${encodeURIComponent(texto)}`;
+  },
   codigo(){codigoSalida=codigoHoy(S.hist,S.activa,Date.now());render()},
   async copiar(){const t=$('#codigoOut');try{await navigator.clipboard.writeText(t.value);aviso('Código copiado.')}catch(e){t.select();aviso('Copia el código que está seleccionado.')}},
   recibir(){
@@ -226,6 +233,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='busca'){busca=t.value;$('#resultados').innerHTML=listaBiblio();return}
+  if(t.id==='correo'){try{localStorage.setItem('hierro_correo',t.value.trim())}catch(e){}return}
   if(t.dataset.s){const [i,j,k]=t.dataset.s.split(','),s=S.activa.ejercicios[i].sets[j];s[k]=k==='rir'?+t.value:t.value;
     // Corregir una serie ya marcada: si queda inválida, se desmarca
     if(s.ok&&validaSerie(s,ejercicio(S.activa.ejercicios[i].ex)).error)s.ok=false;
